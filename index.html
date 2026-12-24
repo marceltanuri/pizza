@@ -5,18 +5,35 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pizzaria">
+<meta name="theme-color" content="#ee4b3a">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
 <title>Pizzaria</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#ffd89c;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pais{position:fixed;inset:0;background:rgba(74,44,42,.6);display:flex;overflow:auto;font:600 16px ui-rounded,Nunito,"Trebuchet MS",sans-serif;color:#4a2c2a}
+#pais[hidden],#pais [hidden]{display:none}
+#pais form{margin:auto;background:#fff;border:4px solid #4a2c2a;border-radius:22px;padding:14px 20px;width:min(560px,86vw);box-sizing:border-box}
+#pais h2{margin:0 0 8px;font-size:20px}#pais p{margin:10px 0 8px;line-height:1.35}
+#pais .n{display:flex;gap:8px}#pais label{flex:1;min-width:0;font-size:14px}
+#pais input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border:2px solid #4a2c2a;border-radius:10px;margin-top:3px}
+#pais button{font:inherit;padding:11px 18px;border:3px solid #4a2c2a;border-radius:14px;background:#4caf50;color:#fff;margin:4px 8px 0 0}#pais #fechar{background:#fff;color:#4a2c2a}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="pais" hidden><form autocomplete="off"><h2>Área dos pais</h2>
+<div class="n"><label>Jogador 1<input maxlength="12"></label><label>Jogador 2 (mais fácil)<input maxlength="12"></label><label>Jogador 3 (opcional)<input maxlength="12"></label></div>
+<p id="como"></p><button type="button" id="instalar" hidden>Instalar o app</button>
+<div><button type="submit">Salvar nomes</button><button type="button" id="fechar">Fechar</button></div></form></div>
 <script src="nomes.js"></script>
-<script async src="vozes.js?v=3"></script>
-<script src="arte.js?v=3"></script>
-<script src="jogo.js?v=3"></script>
+<script async src="vozes.js?v=4"></script>
+<script src="arte.js?v=4"></script>
+<script src="jogo.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

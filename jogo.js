@@ -552,7 +552,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); ligaSom(); const [x, y] = pos(e); ocioso = 0;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (perto(x, y, 1232, 46, 44)) { mudo = !mudo; if (saida) saida.gain.value = mudo ? 0 : 1; if (mudo) calaVoz(); return; }
-  if (cena.nome !== 'inicio' && perto(x, y, 48, 46, 46)) { segura = .001; ponteiro.casa = e.pointerId; return; }
+  if (perto(x, y, 48, 46, 46)) { segura = .001; ponteiro.casa = e.pointerId; return; }
   if (trans || trava > 0) return;
   // solta o dedo anterior se outro dedo chegar (mãozinhas apoiadas na tela)
   if (ponteiro.baixo && cena.solta) cena.solta(ponteiro.x, ponteiro.y);
@@ -560,7 +560,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => { if (!ponteiro.baixo || e.pointerId !== ponteiro.id) return; const [x, y] = pos(e), a = ponteiro.x, b = ponteiro.y; ocioso = 0;
   if (cena.arrasta && !trans) { const n = Math.min(8, Math.ceil(dist(a, b, x, y) / 45)); for (let i = 1; i <= n; i++) cena.arrasta(a + (x - a) * i / n, b + (y - b) * i / n); } ponteiro.x = x; ponteiro.y = y; });
-function solta(e) { if (e.pointerId === ponteiro.casa) { if (segura > 0 && segura < .7) fala('Segura a casinha para sair.', 'SEGURE PARA SAIR'); segura = 0; ponteiro.casa = null; }
+function solta(e) { if (e.pointerId === ponteiro.casa) { if (segura > 0 && segura < .7 && cena.nome !== 'inicio') fala('Segura a casinha para sair.', 'SEGURE PARA SAIR'); segura = 0; ponteiro.casa = null; }
   if (e.pointerId !== ponteiro.id || !ponteiro.baixo) return; ponteiro.baixo = false; cena.solta && cena.solta(ponteiro.x, ponteiro.y); }
 cv.addEventListener('pointerup', solta); cv.addEventListener('pointercancel', solta);
 addEventListener('contextmenu', e => e.preventDefault());
@@ -569,7 +569,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 // ---------- Laço principal ----------
 function passo(dt) {
   T += dt; legT += dt; ocioso += dt; trava = Math.max(0, trava - dt); musica(dt);
-  if (segura > 0) { segura += dt; if (segura > .8) { segura = 0; vai('inicio'); } }
+  if (segura > 0) { segura += dt; if (segura > .8) { segura = 0; if (cena.nome === 'inicio') abrePais(); else vai('inicio'); } }
   if (trans) { trans.k += dt * 2.2; if (trans.k >= 1 && !trans.meio) { trans.meio = true; entra(trans.nome, trans.arg); } if (trans.k >= 2) trans = null; }
   tweens.slice().forEach(w => { if (!tweens.includes(w)) return; w.t = Math.min(w.dur, w.t + dt); const k = w.ease(w.t / w.dur); for (const p in w.para) w.o[p] = w.de[p] + (w.para[p] - w.de[p]) * k; if (w.arco && 'y' in w.para) w.o.y -= Math.sin(k * Math.PI) * w.arco; if (w.t >= w.dur) { tweens.splice(tweens.indexOf(w), 1); w.fim && w.fim(); } });
   timers.slice().forEach(q => { if (!timers.includes(q)) return; q.s -= dt; if (q.s <= 0) { timers.splice(timers.indexOf(q), 1); q.fn(); } });
@@ -584,7 +584,8 @@ function quadro() {
   if (ocioso > (J.facil ? 2.2 : 4) && !trans && cena.dica) { const d = cena.dica(); if (d) { const b = Math.abs(Math.sin(T * 4)) * 22; g.globalAlpha = .9; ci(d.x, d.y, 44 - b, null, '#fff', 8); g.globalAlpha = 1; mao(d.x + 8, d.y + 10 + b); } }
   // legenda, casinha e som
   if (legenda && legT < 5 && cena.nome !== 'inicio') { g.font = `800 34px ${FONT}`; const w = Math.min(900, g.measureText(legenda).width + 60); rr(640 - w / 2, 12, w, 60, 30, '#fff', INK, 6); text(legenda, 640, 43, 34, INK, { max: 840 }); }
-  if (cena.nome !== 'inicio') { ci(48, 46, 34, '#fff', INK, 5); casa(48, 64, .115, '#ffe08a'); if (segura > 0) arc(48, 46, 40, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, segura / .8), '#4caf50', 10); }
+  { const ini = cena.nome === 'inicio'; g.globalAlpha = ini ? .75 : 1; ci(48, 46, 34, '#fff', INK, 5);
+    if (ini) { for (let i = 0; i < 8; i++) at(48, 46, 1, i * TAU / 8, () => rr(-4, -21, 8, 12, 2, INK)); ci(48, 46, 11, null, INK, 8); } else casa(48, 64, .115, '#ffe08a'); g.globalAlpha = 1; if (segura > 0) arc(48, 46, 40, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, segura / .8), '#4caf50', 10); }
   ci(1232, 46, 34, '#fff', INK, 5); svg('M1212 38 L1222 38 L1236 26 L1236 66 L1222 54 L1212 54Z', INK); mudo ? svg('M1243 38 L1257 54 M1257 38 L1243 54', null, '#ee4b3a', 5) : arc(1238, 46, 14, -.9, .9, INK, 5);
   if (trans) { const k = trans.k < 1 ? trans.k : 2 - trans.k, R = 1500 * (1 - suave(clamp(k, 0, 1))); g.beginPath(); g.rect(-M * 2, -M * 2, W + M * 4, H + M * 4); g.arc(640, 360, R, 0, TAU, true); g.fillStyle = '#ee4b3a'; g.fill(); }
   if (cv.height > cv.width * 1.1) { const y = -oy / esc + 260; at(640, Math.min(-150, y), 2, 0, () => { rr(-130, -55, 260, 110, 30, '#fff', INK, 6); at(-70, 0, 1, Math.sin(T * 2) * .8 + .8, () => rr(-17, -30, 34, 60, 7, '#3d8fe0', INK, 5)); text('VIRE A TELA', 38, 2, 24, INK); }); }

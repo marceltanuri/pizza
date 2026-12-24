@@ -111,7 +111,8 @@ const NOMES = (() => {
   try { n = JSON.parse(localStorage.getItem('pizza.nomes')) || n; } catch (e) {}
   try {
     const q = decodeURIComponent(location.hash.slice(1)).split(',').map(s => s.trim().slice(0, 12)).filter(Boolean);
-    if (q.length === 2 || q.length === 3) { n = q; localStorage.setItem('pizza.nomes', JSON.stringify(q)); }
+    // um link já usado não apaga nomes editados depois na área dos pais
+    if ((q.length === 2 || q.length === 3) && localStorage.getItem('pizza.link') !== q.join()) { n = q; localStorage.setItem('pizza.link', q.join()); localStorage.setItem('pizza.nomes', JSON.stringify(q)); }
   } catch (e) {}
   return Array.isArray(n) && (n.length === 2 || n.length === 3) ? n.map(String) : ['Jogador 1', 'Jogador 2', 'Jogador 3'];
 })();
