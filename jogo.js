@@ -173,7 +173,7 @@ CENAS.inicio = {
     for (let i = 0; i < 9; i++) { rr(235 + i * 90, 24, 90, 34, 0, i % 2 ? '#fff' : '#ee4b3a', INK, 5); g.beginPath(); g.arc(280 + i * 90, 58, 45, 0, Math.PI); paint(i % 2 ? '#fff' : '#ee4b3a', INK, 5); }
     text('PIZZARIA', 640, 160, 104, '#ee4b3a', { stroke: '#fff', lw: 22 });
     JOGADORES.forEach((k, i) => { const x = this.cx(i), b = Math.abs(Math.sin(T * 3 + i * 1.4)) * 12;
-      rr(x - 140, 228, 280, 322, 40, ['#cfe6ff', '#ffd3e1', '#d3f3d6'][i], INK, 7); gente(k, x, 488 - b, .8, { t: T + i, bracos: this.sel === k ? 1 : .35 }); text(GENTE[k].nome.toUpperCase(), x, 520, 42, INK, { max: 250 }); });
+      rr(x - 140, 228, 280, 322, 40, ['#cfe6ff', '#ffd3e1', '#d3f3d6'][i], INK, 7); gente(k, x, 488 - b, .8, { t: T + i, bracos: this.sel === k ? 1 : .35 }); text(GENTE[k].nome.toUpperCase(), x, 520, 42, INK, { max: 250 }); ci(x + 112, 256, 36, '#fff', INK, 6); lapis(x + 112, 258, .62); });
     (JOGADORES.length > 2 ? [95, 1185] : [640]).forEach(x => at(x, 400, .3 + Math.sin(T * 3) * .01, T * .3, () => g.drawImage(capa(), -PR, -PR, 520, 520)));
     this.atalhos.forEach(([k, x]) => { ci(x, 640, 50, '#fff', INK, 6); this.icone(k, x, 640); });
   },
@@ -181,18 +181,19 @@ CENAS.inicio = {
   icone(k, x, y) {
     if (k === 'telefone') telefone(x, y + 2, .24); if (k === 'mercado') carrinho(x + 2, y + 10, .24);
     if (k === 'cozinha') { rr(x - 8, y - 4, 16, 34, 6, '#c98a50', INK, 4); at(x, y - 10, .16, 0, () => ci(0, 0, 130, '#d8372a', INK, 24)); }
-    if (k === 'moto') moto(x + 5, y + 24, .27, null, 0); if (k === 'shopping') shopping(x, y + 26, .125);
+    if (k === 'moto') veiculo(x + 5, y + 24, .27, GENTE[J.quem], 0, 0, false); if (k === 'shopping') shopping(x, y + 26, .125);
     if (k === 'comer') at(x, y, .75, 0, () => { svg('M0 36 L-34-22 Q0-42 34-22Z', '#ffd766', INK, 5); svg('M-34-22 Q0-42 34-22', null, '#d98a3a', 10); ci(-7, -6, 7, '#c23a2e'); ci(8, 6, 6, '#c23a2e'); });
   },
   toque(x, y) {
     for (const [k, ax] of this.atalhos) if (perto(x, y, ax, 640, 56)) {
-      som.pop(); J.solto = true; J.facil = J.quem === 'p2'; novoPedido(k === 'shopping' ? 'shopping' : 'casa');
+      som.pop(); J.solto = true; J.facil = GENTE[J.quem].baby; novoPedido(k === 'shopping' ? 'shopping' : 'casa');
       if (k === 'moto') pizzaPronta(), vai('moto');
       else if (k === 'shopping') pizzaPronta(), vai('shopping');
       else if (k === 'comer') pizzaPronta(), vai('comer'); else vai(k); return;
     }
+    const ed = JOGADORES.findIndex((k, i) => perto(x, y, this.cx(i) + 112, 256, 46)); if (ed >= 0) { som.pop(); J.quem = JOGADORES[ed]; vai('criar', ed); return; }
     if (y > 215 && y < 565) { const q = JOGADORES.find((k, i) => Math.abs(x - this.cx(i)) < 152); if (!q) return;
-      this.sel = q; J.quem = q; J.facil = q === 'p2'; J.solto = false; som.plim(); festaCores(x, y); novoPedido(); trava = 2; fala(comNome('Oi', GENTE[q].nome, 'Vamos fazer pizza!'), 'VAMOS FAZER PIZZA!'); depois(2, () => vai('telefone')); }
+      this.sel = q; J.quem = q; J.facil = GENTE[q].baby; J.solto = false; som.plim(); festaCores(x, y); novoPedido(); trava = 2; fala(comNome('Oi', GENTE[q].nome, 'Vamos fazer pizza!'), 'VAMOS FAZER PIZZA!'); depois(2, () => vai('telefone')); }
   },
   dica() { return { x: this.cx(0), y: 430 }; },
 };
@@ -355,7 +356,7 @@ CENAS.cozinha = {
     if (et === 'forno' && !this.indo && y > 250) { this.indo = true; som.pop(); anima(this.p, { y: 500, s: .8, f: .375 }, .7, () => { this.et = 'assando'; this.tempo = 0; fala('Está assando! Que cheirinho bom!', 'ASSANDO... QUE CHEIRINHO!'); }); }
     if (et === 'tirar' && x > 300 && x < 980) { som.plim(); this.et = 'cortar'; this.ct = { on: false, k: 0 }; this.p = { x: PX, y: PY, s: 1 }; festaCores(PX, PY); fala('Agora corta a pizza!', 'CORTA A PIZZA!'); }
     if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { som.plim(); festaCores(PX, PY); depois(1, () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda a pizza na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
-    if (et === 'caixa') { const k = this.cx; if (this.fechou) { if (perto(x, y, 1130, 600, 95)) { som.plim(); vai('moto'); } return; } if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { this.fechou = true; som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar de moto!', 'VAMOS ENTREGAR!'); }); }); }
+    if (et === 'caixa') { const k = this.cx; if (this.fechou) { if (perto(x, y, 1130, 600, 95)) { som.plim(); vai('moto'); } return; } if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { this.fechou = true; som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar a pizza!', 'VAMOS ENTREGAR!'); }); }); }
   },
   arrasta(x, y) {
     if (this.et === 'massa') { this.ac = (this.ac || 0) + dist(x, y, this.ux || x, this.uy || y); this.ux = x; this.uy = y; this.rolo.x = x; this.rolo.y = y; if (this.ac > 230 && perto(x, y, PX, PY, 290)) { this.ac = 0; this.amassa(x, y); this.rolo.x = x; } }
@@ -377,7 +378,7 @@ CENAS.moto = {
     this.d = 0; this.fim = J.facil ? 6200 : 8200; this.v = 0; this.f = 1; this.y = FAIXA[1]; this.tr = 0; this.pulo = 0; this.obj = []; this.bz = 0; this.mt = 0;
     for (let x = 1300, i = 0; x < this.fim - 700; x += rnd(300, 390), i++) { const f = Math.floor(rnd(0, 3)); this.obj.push({ x, f, t: 'estrela' });
       if (i % 2) this.obj.push({ x: x + 60, f: (f + 1 + Math.floor(rnd(0, 2))) % 3, t: pick(['cone', 'poca', 'pato']) }); }
-    fala(J.facil ? 'Vamos de moto! Aperta a buzina!' : 'Vamos de moto! Pega as estrelas! Aperta em cima ou embaixo para desviar!', J.facil ? 'VRUM! APERTA A BUZINA!' : 'PEGA AS ESTRELAS!');
+    fala(J.facil ? 'Vamos lá! Aperta a buzina!' : 'Vamos lá! Pega as estrelas! Aperta em cima ou embaixo para desviar!', J.facil ? 'VRUM! APERTA A BUZINA!' : 'PEGA AS ESTRELAS!');
   },
   passo(dt) {
     const falta = this.fim - this.d, alvo = this.chegou ? 0 : falta < 500 ? clamp(falta * .9, 60, 400) : this.tr > 0 ? 210 : 410;
@@ -404,10 +405,10 @@ CENAS.moto = {
     if (J.pedido.dest === 'casa') gente(J.pedido.cli, chega + 190, 400, .5, { t: T, bracos: 1 });
     rr(-M, 398, W + 2 * M, 300 + M, 0, '#6d6a78'); rr(-M, 392, W + 2 * M, 16, 0, '#e8e2d6', INK, 4); rr(-M, 690, W + 2 * M, H + M, 0, '#8fd17c', INK, 5);
     rp(1, 160, x => { rr(x, 494, 84, 9, 4, '#fff'); rr(x, 594, 84, 9, 4, '#fff'); });
-    const objs = this.obj.map(o => ({ y: FAIXA[o.f], fn: () => this.des(o) })); objs.push({ y: this.y + 1, fn: () => moto(300, this.y + 12 + Math.sin(T * 30) * 1.5, .92, J.quem, d / 330, this.tr > 0 ? Math.sin(T * 30) * .07 : (FAIXA[this.f] - this.y) * .0016) });
+    const objs = this.obj.map(o => ({ y: FAIXA[o.f], fn: () => this.des(o) })); objs.push({ y: this.y + 1, fn: () => veiculo(300, this.y + 12 + Math.sin(T * 30) * 1.5, .92, GENTE[J.quem], d / 330, this.tr > 0 ? Math.sin(T * 30) * .07 : (FAIXA[this.f] - this.y) * .0016) });
     objs.sort((a, b) => a.y - b.y).forEach(o => o.fn());
     // barra do caminho
-    rr(330, 88, 560, 22, 11, '#fff', INK, 5); rr(333, 91, 554 * clamp(d / this.fim, .04, 1), 16, 8, '#4caf50'); moto(330 + 560 * clamp(d / this.fim, 0, 1), 110, .24, null, 0); J.pedido.dest === 'casa' ? casa(930, 122, .17, '#ffe08a') : shopping(940, 122, .13);
+    rr(330, 88, 560, 22, 11, '#fff', INK, 5); rr(333, 91, 554 * clamp(d / this.fim, .04, 1), 16, 8, '#4caf50'); veiculo(330 + 560 * clamp(d / this.fim, 0, 1), 110, .24, GENTE[J.quem], 0, 0, false); J.pedido.dest === 'casa' ? casa(930, 122, .17, '#ffe08a') : shopping(940, 122, .13);
     star(1040, 100, 27, '#ffd23c'); text(String(J.estrelas), 1092, 102, 46, '#fff', { stroke: INK, lw: 10 });
     const b = 1 + (this.bz > 0 ? .15 : 0); at(1165, 610, b, 0, () => { ci(0, 5, 78, '#b07a10'); ci(0, 0, 78, '#ffd23c', INK, 7); svg('M-46-14 L-20-14 L22-40 L22 40 L-20 14 L-46 14Z', '#ee4b3a', INK, 6); arc(24, 0, 20, -.8, .8, INK, 7); arc(24, 0, 36, -.8, .8, INK, 7); });
   },

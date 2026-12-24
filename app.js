@@ -43,3 +43,13 @@ pais.querySelector('form').onsubmit = e => {
   try { localStorage.setItem('pizza.nomes', JSON.stringify(n)); } catch (_) {}
   location.reload();
 };
+
+// ---------- Trocar o nome na tela de criar personagem ----------
+const painelNome = document.getElementById('nome'), campoNome = document.getElementById('campoNome');
+let nomeDe = 0;
+function abreNome(i) { nomeDe = i; campoNome.value = /^Jogador \d$/.test(NOMES[i]) ? '' : NOMES[i]; painelNome.hidden = false; campoNome.focus(); }
+painelNome.querySelector('form').onsubmit = e => {
+  e.preventDefault(); NOMES[nomeDe] = campoNome.value.trim().slice(0, 12) || 'Jogador ' + (nomeDe + 1);
+  try { localStorage.setItem('pizza.nomes', JSON.stringify(NOMES)); } catch (_) {}
+  aplica(nomeDe); campoNome.blur(); painelNome.hidden = true;
+};

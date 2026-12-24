@@ -117,10 +117,7 @@ const NOMES = (() => {
   return Array.isArray(n) && (n.length === 2 || n.length === 3) ? n.map(String) : ['Jogador 1', 'Jogador 2', 'Jogador 3'];
 })();
 const JOGADORES = ['p1', 'p2', 'p3'].slice(0, NOMES.length);
-const GENTE = {
-  p1: { nome: NOMES[0], pele: '#f6c9a0', cabelo: '#7a4a2b', roupa: '#3d8fe0', chef: 1, cab: 'curto' },
-  p2: { nome: NOMES[1], pele: '#f6c9a0', cabelo: '#8a5430', roupa: '#ff7fa8', chef: 1, cab: 'cachos', baby: 1 },
-  p3: { nome: NOMES[2], pele: '#f6c9a0', cabelo: '#3b2a26', roupa: '#43b36b', chef: 1, cab: 'curto' },
+const GENTE = { // clientes; os jogadores (p1, p2, p3) são montados em perfil.js
   vovoa: { nome: 'Vovó', fala: 'Alô! Quem está falando é a vovó!', pele: '#f3c39b', cabelo: '#e6e3ea', roupa: '#9a6fd0', cab: 'coque', oculos: 1 },
   vovoo: { nome: 'Vovô', fala: 'Alô! Quem está falando é o vovô!', pele: '#eab98d', cabelo: '#e6e3ea', roupa: '#4f9d69', cab: 'careca', oculos: 1, bigode: 1 },
   dino: { nome: 'Dino', fala: 'Alô! Aqui é o dinossauro!', pele: '#7fce6b', roupa: '#7fce6b', bicho: 'dino' },
@@ -135,22 +132,24 @@ function gente(k, x, y, s, o = {}) {
     if (p.baby) g.scale(.86, .86);
     if (!o.rosto) {
       const up = o.bracos || 0, sw = Math.sin(t * 9) * .15 * up;
+      if (p.jogador) costas(p);
       if (p.bicho === 'dino') svg('M40-60 Q120-50 128-6 Q80-14 36-14Z', p.pele, INK);
       if (p.bicho === 'gato') svg('M44-40 Q104-40 92-104', null, INK, 24), svg('M44-40 Q104-40 92-104', null, p.pele, 14);
-      rr(-42, -50, 34, 48, 12, p.bicho ? p.pele : '#4b5b8c', INK); rr(8, -50, 34, 48, 12, p.bicho ? p.pele : '#4b5b8c', INK);
-      el(-28, -4, 26, 12, p.bicho ? p.pele : '#c0392b', INK); el(28, -4, 26, 12, p.bicho ? p.pele : '#c0392b', INK);
+      rr(-42, -50, 34, 48, 12, p.bicho && !p.jogador ? p.pele : p.roupaTipo === 'macacao' ? p.roupa : '#4b5b8c', INK); rr(8, -50, 34, 48, 12, p.bicho && !p.jogador ? p.pele : p.roupaTipo === 'macacao' ? p.roupa : '#4b5b8c', INK);
+      el(-28, -4, 26, 12, p.bicho && !p.jogador ? p.pele : '#c0392b', INK); el(28, -4, 26, 12, p.bicho && !p.jogador ? p.pele : '#c0392b', INK);
       [-1, 1].forEach(d => at(d * 50, -122, 1, d * (-.25 - up * 2.1 + sw * d), () => { rr(-13, -4, 26, 74, 13, p.roupa, INK); ci(0, 70, 16, p.pele, INK); }));
-      rr(-56, -146, 112, 112, 34, p.roupa, INK);
-      if (p.chef) { rr(-34, -104, 68, 70, 12, '#fff', INK, 4); pedaco('tomate', 0, -72, .5); }
-      if (p.bicho === 'dino' || p.bicho === 'gato') el(0, -84, 34, 40, '#fff1c9');
-      if (p.bicho === 'robo') { rr(-32, -118, 64, 48, 8, '#dfeaf2', INK, 4); ci(-14, -94, 7, '#ee4b3a'); ci(8, -94, 7, '#ffd23c'); }
+      if (p.jogador) tronco(p); else rr(-56, -146, 112, 112, 34, p.roupa, INK);
+      if (!p.jogador && (p.bicho === 'dino' || p.bicho === 'gato')) el(0, -84, 34, 40, '#fff1c9');
+      if (!p.jogador && p.bicho === 'robo') { rr(-32, -118, 64, 48, 8, '#dfeaf2', INK, 4); ci(-14, -94, 7, '#ee4b3a'); ci(8, -94, 7, '#ffd23c'); }
     }
     const cy = o.rosto ? 0 : -212;
     at(0, cy, 1, o.incl || 0, () => cabeca(p, o, t));
   });
 }
 function cabeca(p, o, t) {
-  const c = p.cabelo;
+  const c = p.cabelo; if (p.bicho) p = { ...p, cab: null }; else if (p.jogador) cabeloAtras(p);
+  if (p.bicho === 'urso') [-1, 1].forEach(d => { ci(d * 54, -52, 25, p.pele, INK); ci(d * 54, -52, 12, '#ffd9b8'); });
+  if (p.bicho === 'coelho') [-1, 1].forEach(d => at(d * 34, -84, 1, d * .16, () => { el(0, 0, 20, 52, p.pele, INK); el(0, 4, 9, 34, '#ff9fbd'); }));
   if (p.bicho === 'dino') [[-48, -56], [-14, -78], [24, -74]].forEach(q => svg(`M${q[0] - 18} ${q[1] + 22} L${q[0]} ${q[1] - 16} L${q[0] + 20} ${q[1] + 16}Z`, '#ff8b4a', INK));
   if (p.bicho === 'gato') [-1, 1].forEach(d => { poly([d * 66, -20, d * 62, -92, d * 14, -62], p.pele, INK); poly([d * 54, -42, d * 54, -74, d * 30, -58], '#ff8fa0'); });
   if (p.bicho === 'robo') { line(0, -66, 0, -98, INK, 7); ci(0, -102, 12, '#ee4b3a', INK); }
@@ -158,16 +157,20 @@ function cabeca(p, o, t) {
   if (p.cab === 'coque') { ci(0, -84, 28, c, INK); ci(0, -10, 78, c, INK); }
   if (p.bicho === 'robo') rr(-72, -66, 144, 132, 24, p.pele, INK);
   else { if (!p.bicho) { ci(-70, 6, 15, p.pele, INK); ci(70, 6, 15, p.pele, INK); } el(0, 0, 72, 68, p.pele, INK); }
+  if (p.cab === 'chiquinha' || p.cab === 'rabo' || p.cab === 'longo') svg('M-71-6 Q-68-73 0-73 Q68-73 71-6 Q52-44 8-50 Q-40-44-71-6Z', c, INK);
+  if (p.cab === 'black' || p.cab === 'espetado') svg('M-70-14 Q-60-70 0-70 Q60-70 70-14 Q44-46 20-38 Q0-50-20-38 Q-44-46-70-14Z', c, INK);
   if (p.cab === 'curto' || p.cab === 'cachos') svg('M-70-10 Q-66-72 0-72 Q66-72 70-10 Q48-24 36-42 Q20-22-6-40 Q-28-20-70-10Z', c, INK);
   if (p.cab === 'coque') svg('M-70-10 Q-60-70 0-70 Q60-70 70-10 Q40-46 0-46 Q-40-46-70-10Z', c, INK);
   if (p.cab === 'careca') { ci(-68, -14, 16, c, INK); ci(68, -14, 16, c, INK); }
-  if (p.chef) { [[-32, -92], [32, -92], [0, -108]].forEach(q => ci(q[0], q[1], 31, '#fff', INK)); rr(-34, -98, 68, 36, 4, '#fff'); rr(-48, -74, 96, 28, 9, '#fff', INK); }
+  if (p.chapeu) chapeu(p.chapeu);
   const pisca = (t % 3.7) < .13;
   [-26, 26].forEach(x => {
     if (p.bicho === 'robo') { ci(x, -8, 19, '#fff', INK, 4); ci(x + 2, -8, pisca ? 3 : 10, '#2a6fdb'); return; }
     if (pisca) line(x - 8, -4, x + 8, -4, INK, 5); else { el(x, -4, 9, 12, INK); ci(x + 3, -9, 3.5, '#fff'); }
   });
-  if (p.oculos) { ci(-26, -4, 22, null, '#5a4a8a', 5); ci(26, -4, 22, null, '#5a4a8a', 5); line(-5, -4, 5, -4, '#5a4a8a', 5); }
+  if (p.bicho === 'urso') el(0, 26, 34, 24, '#ffe6cc', INK, 3); 
+  if (p.bicho === 'urso' || p.bicho === 'coelho') el(0, 13, 9, 6, p.bicho === 'urso' ? INK : '#e0607a', INK, 2);
+  if (p.jogador) oculos(p.oculos); else if (p.oculos) { ci(-26, -4, 22, null, '#5a4a8a', 5); ci(26, -4, 22, null, '#5a4a8a', 5); line(-5, -4, 5, -4, '#5a4a8a', 5); }
   if (p.bicho !== 'robo') { g.globalAlpha = .55; el(-46, 18, 12, 8, '#ff8f8f'); el(46, 18, 12, 8, '#ff8f8f'); g.globalAlpha = 1; }
   if (p.bicho === 'gato') { poly([-7, 10, 7, 10, 0, 18], '#e0607a', INK, 3); [-1, 1].forEach(d => { line(d * 40, 24, d * 84, 18, INK, 3); line(d * 40, 32, d * 82, 38, INK, 3); }); }
   if (p.bigode) svg('M0 16 Q-32 8-38 28 Q-16 34 0 22 Q16 34 38 28 Q32 8 0 16Z', '#e6e3ea', INK, 4);
@@ -189,26 +192,6 @@ function telefone(x, y, s, fora, t) {
 function fone(x, y, s, rot) {
   at(x, y, s, rot, () => { svg('M-110 0 Q0-56 110 0', null, INK, 46); svg('M-110 0 Q0-56 110 0', null, '#e23b2e', 32);
     rr(-142, -12, 60, 46, 16, '#e23b2e', INK, 7); rr(82, -12, 60, 46, 16, '#e23b2e', INK, 7); svg('M-70-24 Q0-46 60-26', null, '#ff8b7c', 6); });
-}
-function moto(x, y, s, quem, t, rot = 0) { // origem no chão, no meio
-  at(x, y, s, rot, () => {
-    el(0, 4, 130, 12, 'rgba(0,0,0,.18)');
-    [-78, 84].forEach(wx => { ci(wx, -30, 32, '#3b3540', INK, 6); ci(wx, -30, 15, '#d9dde3');
-      at(wx, -30, 1, t * 14, () => { line(-14, 0, 14, 0, '#8a8f99', 4); line(0, -14, 0, 14, '#8a8f99', 4); }); });
-    // caixa
-    rr(-150, -170, 92, 84, 10, '#ffd34d', INK, 6); rr(-156, -178, 104, 20, 8, '#f0a92b', INK, 6); pedaco('calabresa', -104, -122, .85);
-    if (quem) {
-      const p = GENTE[quem];
-      rr(-44, -178, 74, 96, 28, p.roupa, INK, 6);
-      at(-4, -216, .72, 0, () => { cabeca(Object.assign({}, p, { chef: 0 }), {}, t);
-        svg('M-80 2 Q-84-88 0-88 Q84-88 80 2 L64 2 Q40-38 0-38 Q-40-38-64 2Z', p.roupa, INK, 8); star(0, -62, 17, '#ffd34d', 0, INK, 3); });
-    }
-    svg('M-120-52 Q-116-92-70-92 L10-92 Q22-54 48-54 L62-120 L84-120 L98-62 Q80-74 58-40 L44-26 L-40-26 Q-52-64-120-52Z', '#ee4b3a', INK, 6);
-    rr(-70, -104, 80, 18, 9, '#4b3a55', INK, 5); svg('M70-116 L58-146 L38-150', null, INK, 9);
-    ci(88, -104, 11, '#fff3a8', INK, 5);
-    if (quem) { svg('M-6-140 Q24-126 40-146', null, INK, 28); svg('M-6-140 Q24-126 40-146', null, GENTE[quem].roupa, 17); ci(42, -148, 12, GENTE[quem].pele, INK, 5);
-      svg('M-14-92 L24-74 L18-34', null, INK, 32); svg('M-14-92 L24-74 L18-34', null, '#4b5b8c', 21); el(28, -28, 22, 11, '#fff', INK, 5); }
-  });
 }
 function caixa(x, y, s, aberta = 0) {
   at(x, y, s, 0, () => {

@@ -30,10 +30,11 @@ FALAS = [
     'Vamos ao mercado comprar os ingredientes! Pega tudo da lista.', 'Pago! Agora vamos cozinhar!', 'Agora paga com o cartão!',
     'Passa tudo no caixa! Bip, bip!', 'Amassa a massa! Aperta, aperta!', 'Agora espalha o molho de tomate!', 'Agora joga o queijo!',
     'Ficou pronta! Tira a pizza do forno!', 'Coloca a pizza no forno!', 'Está assando! Que cheirinho bom!', 'Agora corta a pizza!',
-    'Guarda a pizza na caixa!', 'Prontinho! Vamos entregar de moto!', 'Vamos de moto! Aperta a buzina!',
-    'Vamos de moto! Pega as estrelas! Aperta em cima ou embaixo para desviar!', 'Chegamos na casa!', 'Chegamos no shopping!',
+    'Guarda a pizza na caixa!', 'Prontinho! Vamos entregar a pizza!', 'Vamos lá! Aperta a buzina!',
+    'Vamos lá! Pega as estrelas! Aperta em cima ou embaixo para desviar!', 'Chegamos na casa!', 'Chegamos no shopping!',
     'Toca a campainha!', 'Aperta o elevador para subir!', 'Estamos subindo!', 'Entrega a pizza na mesa!', 'Hora de comer! Pega uma fatia!',
     'Que delícia!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!', 'Ops! Que barriga cheia!', 'Segura a casinha para sair.',
+    'Cria o seu personagem!', 'Escolhe o rosto e o cabelo!', 'Agora escolhe a roupa!', 'Agora escolhe o veículo!', 'Ficou demais!', 'Que surpresa legal!',
 ]
 OI = {'vovoa': 'Alô! Quem está falando é a vovó!', 'vovoo': 'Alô! Quem está falando é o vovô!', 'dino': 'Alô! Aqui é o dinossauro!', 'gato': 'Miau! Alô! Aqui é o gatinho!',
       'robo': 'Bip bop! Alô! Quem está falando é o robô!'}
