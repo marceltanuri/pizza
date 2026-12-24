@@ -120,11 +120,11 @@ const GENTE = {
   p1: { nome: NOMES[0], pele: '#f6c9a0', cabelo: '#7a4a2b', roupa: '#3d8fe0', chef: 1, cab: 'curto' },
   p2: { nome: NOMES[1], pele: '#f6c9a0', cabelo: '#8a5430', roupa: '#ff7fa8', chef: 1, cab: 'cachos', baby: 1 },
   p3: { nome: NOMES[2], pele: '#f6c9a0', cabelo: '#3b2a26', roupa: '#43b36b', chef: 1, cab: 'curto' },
-  vovoa: { nome: 'Vovó', fala: 'Aqui é a vovó!', pele: '#f3c39b', cabelo: '#e6e3ea', roupa: '#9a6fd0', cab: 'coque', oculos: 1 },
-  vovoo: { nome: 'Vovô', fala: 'Aqui é o vovô!', pele: '#eab98d', cabelo: '#e6e3ea', roupa: '#4f9d69', cab: 'careca', oculos: 1, bigode: 1 },
-  dino: { nome: 'Dino', fala: 'Aqui é o dinossauro! Roar!', pele: '#7fce6b', roupa: '#7fce6b', bicho: 'dino' },
-  gato: { nome: 'Gatinho', fala: 'Miau! Aqui é o gatinho!', pele: '#ffb347', roupa: '#ffb347', bicho: 'gato' },
-  robo: { nome: 'Robô', fala: 'Bip bop! Aqui é o robô!', pele: '#b9cbd9', roupa: '#8fa9bd', bicho: 'robo' },
+  vovoa: { nome: 'Vovó', fala: 'Alô! Quem está falando é a vovó!', pele: '#f3c39b', cabelo: '#e6e3ea', roupa: '#9a6fd0', cab: 'coque', oculos: 1 },
+  vovoo: { nome: 'Vovô', fala: 'Alô! Quem está falando é o vovô!', pele: '#eab98d', cabelo: '#e6e3ea', roupa: '#4f9d69', cab: 'careca', oculos: 1, bigode: 1 },
+  dino: { nome: 'Dino', fala: 'Alô! Aqui é o dinossauro!', pele: '#7fce6b', roupa: '#7fce6b', bicho: 'dino' },
+  gato: { nome: 'Gatinho', fala: 'Miau! Alô! Aqui é o gatinho!', pele: '#ffb347', roupa: '#ffb347', bicho: 'gato' },
+  robo: { nome: 'Robô', fala: 'Bip bop! Alô! Quem está falando é o robô!', pele: '#b9cbd9', roupa: '#8fa9bd', bicho: 'robo' },
 };
 const CLIENTES = ['vovoa', 'dino', 'gato', 'vovoo', 'robo'];
 // o: boca ('riso'|'aberta'|'mastiga'), bracos (0..1 levantados), t (tempo), rosto (só cabeça)

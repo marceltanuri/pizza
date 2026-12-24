@@ -56,12 +56,35 @@ function musica(dt) {
 let voz = null;
 function achaVoz() { try { const v = speechSynthesis.getVoices(); voz = v.find(x => /pt[-_]BR/i.test(x.lang)) || v.find(x => /^pt/i.test(x.lang)) || null; } catch (e) {} }
 achaVoz(); try { speechSynthesis.onvoiceschanged = achaVoz; } catch (e) {}
-let legenda = '', legT = 0, ultimaFala = '';
-function fala(t, curta) {
-  ultimaFala = t; legenda = (curta || t); legT = 0;
-  if (mudo) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; if (voz) u.voice = voz; u.rate = .95; u.pitch = 1.25; speechSynthesis.speak(u); } catch (e) {}
+let legenda = '', legT = 0, vozFonte = null, vozVez = 0;
+const vozPronta = {}; // áudios já decodificados
+const chave = (quem, t) => (quem + ':' + t).toLowerCase();
+function calaVoz() { vozVez++; try { if (vozFonte) vozFonte.stop(); } catch (e) {} vozFonte = null; try { speechSynthesis.cancel(); } catch (e) {} }
+function decodifica(c) {
+  if (!vozPronta[c]) {
+    const s = atob(VOZES[c]), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    vozPronta[c] = new Promise((ok, erro) => AC.decodeAudioData(b.buffer, ok, erro));
+  }
+  return vozPronta[c];
 }
+// t: uma fala ou uma lista de falas em sequência; quem: 'n' (narração) ou um cliente
+function fala(t, curta, quem = 'n') {
+  const partes = [].concat(t); legenda = curta; legT = 0; calaVoz();
+  if (mudo) return;
+  const cs = partes.map(p => chave(quem, p)), vez = vozVez;
+  if (AC && window.VOZES && cs.every(c => VOZES[c])) {
+    Promise.all(cs.map(decodifica)).then(bs => {
+      const toca = i => { if (vez !== vozVez || i >= bs.length) return; vozFonte = AC.createBufferSource(); vozFonte.buffer = bs[i]; vozFonte.connect(saida); vozFonte.onended = () => toca(i + 1); vozFonte.start(); };
+      toca(0);
+    }).catch(() => { if (vez === vozVez) falaAparelho(partes.join(' ')); });
+  } else falaAparelho(partes.join(' '));
+}
+function falaAparelho(t) { // reserva: voz do próprio aparelho
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; if (voz) u.voice = voz; u.rate = .95; u.pitch = 1.1; speechSynthesis.speak(u); } catch (e) {}
+}
+// usa a fala com o nome da criança se ela existir; senão, a fala sem nome
+const comNome = (antes, nome, depois) => { const t = `${antes}, ${nome}! ${depois}`; return window.VOZES && VOZES[chave('n', t)] ? t : `${antes}! ${depois}`; };
+const Mai = t => t[0].toUpperCase() + t.slice(1);
 
 // ---------- Motor: animações, partículas, cenas ----------
 let tweens = [], timers = [], parts = [], T = 0, ocioso = 0, trava = 0, trans = null, cena = {};
@@ -141,7 +164,7 @@ const CENAS = {};
 
 // ===== INÍCIO =====
 CENAS.inicio = {
-  entra() { this.sel = 0; if (AC) fala(`Quem vai fazer pizza? ${NOMES.slice(0, -1).join(', ')} ou ${NOMES[NOMES.length - 1]}?`, 'QUEM VAI JOGAR?'); },
+  entra() { this.sel = 0; if (AC) fala('Quem vai fazer pizza hoje?', 'QUEM VAI JOGAR?'); },
   atalhos: [['telefone', 340], ['mercado', 460], ['cozinha', 580], ['moto', 700], ['shopping', 820], ['comer', 940]],
   desenha() {
     parede('#ffe3b0', '#ffdba0');
@@ -169,7 +192,7 @@ CENAS.inicio = {
       else if (k === 'comer') pizzaPronta(), vai('comer'); else vai(k); return;
     }
     if (y > 215 && y < 565) { const q = JOGADORES.find((k, i) => Math.abs(x - this.cx(i)) < 152); if (!q) return;
-      this.sel = q; J.quem = q; J.facil = q === 'p2'; J.solto = false; som.plim(); festaCores(x, y); novoPedido(); trava = .8; fala('Oi, ' + GENTE[q].nome + '! Vamos fazer pizza!', 'VAMOS FAZER PIZZA!'); depois(.8, () => vai('telefone')); }
+      this.sel = q; J.quem = q; J.facil = q === 'p2'; J.solto = false; som.plim(); festaCores(x, y); novoPedido(); trava = 2; fala(comNome('Oi', GENTE[q].nome, 'Vamos fazer pizza!'), 'VAMOS FAZER PIZZA!'); depois(2, () => vai('telefone')); }
   },
   dica() { return { x: this.cx(0), y: 430 }; },
 };
@@ -200,7 +223,7 @@ CENAS.telefone = {
       if (this.pode) botaoSeta(780, 590);
     }
   },
-  pede() { const p = J.pedido; fala(`Alô! ${GENTE[p.cli].fala} Eu quero uma pizza de ${p.cob.map(k => ING[k].nome).join(' com ')}. ${p.dest === 'casa' ? 'Traz aqui na minha casa!' : 'Eu estou no shopping!'}`, GENTE[p.cli].nome.toUpperCase() + ' QUER PIZZA!'); },
+  pede() { const p = J.pedido; fala([GENTE[p.cli].fala, ...p.cob.map((k, i) => i ? `com ${ING[k].nome}, por favor!` : 'Eu quero uma pizza de ' + ING[k].nome), p.dest === 'casa' ? 'Traz a pizza na minha casa!' : 'Eu estou no shopping!'], GENTE[p.cli].nome.toUpperCase() + ' QUER PIZZA!', p.cli); },
   toque(x, y) {
     if (!this.atendeu) { if (perto(x, y, 700, 350, 260)) { this.atendeu = true; som.plim(); this.pede(); depois(1.5, () => this.pode = true); } return; }
     if (this.pode && perto(x, y, 780, 590, 95)) { som.plim(); vai('mercado'); }
@@ -246,8 +269,8 @@ CENAS.mercado = {
   toque(x, y) {
     if (this.fase === 'pegar') {
       const i = this.itens.find(i => !i.pego && Math.abs(x - i.x) < 92 && Math.abs(y - i.y) < 86); if (!i) return;
-      if (!this.lista.includes(i.k)) { i.w = .5; som.nao(); fala(ING[i.k].nome + '? Esse não está na lista!', 'ESSE NÃO ESTÁ NA LISTA'); return; }
-      i.pego = true; som.pop(); fala(ING[i.k].nome + '!', ING[i.k].nome.toUpperCase());
+      if (!this.lista.includes(i.k)) { i.w = .5; som.nao(); fala(Mai(ING[i.k].nome) + ' não está na lista!', 'ESSE NÃO ESTÁ NA LISTA'); return; }
+      i.pego = true; som.pop(); fala(`Peguei ${['farinha', 'calabresa', 'azeitona'].includes(i.k) ? 'a' : 'o'} ${ING[i.k].nome}!`, ING[i.k].nome.toUpperCase());
       anima(i, { x: 1070, y: 530, s: .8 }, .6, () => { i.chegou = true; som.plim(); faisca(1070, 520, 10, CORES); if (this.lista.every(k => this.itens.find(q => q.k === k).chegou)) depois(.9, () => this.caixa()); }, suave, 160);
     } else if (this.pagar) { if (!this.pago && dist(x, y, this.cartao.x, this.cartao.y) < 140) { this.pago = true; anima(this.cartao, { x: 835, y: 560 }, .5, () => { som.plim(); festaCores(835, 560); fala('Pago! Agora vamos cozinhar!', 'OBA! VAMOS COZINHAR!'); depois(1.9, () => vai('cozinha')); }); } }
     else { const i = this.fila.find(i => !i.foi && !i.vai); if (i && x < 760 && y > 330) { i.vai = true; trava = .3;
@@ -267,7 +290,7 @@ CENAS.cozinha = {
   entra() { J.pizza = novaPizza(); this.et = 'massa'; this.n = 0; this.arr = 0; this.cel = new Set(); this.p = { x: PX, y: PY, s: 1 }; this.rolo = { x: 980, y: 400 }; this.sel = J.pedido.cob[0]; fala('Amassa a massa! Aperta, aperta!', 'AMASSA A MASSA!'); },
   passo(dt) {
     if (this.et === 'assando') { this.tempo += dt; J.pizza.assada = Math.min(.99, this.tempo / 5); this.fg = (this.fg || 0) - dt; if (this.fg < 0) { this.fg = .3; som.fogo(); }
-      if (this.tempo > 5) { this.et = 'tirar'; J.pizza.assada = 1; J.pizza.img = null; som.dingdong(); fala('Plim! Ficou pronta! Tira do forno!', 'PRONTA! TIRA DO FORNO!'); } }
+      if (this.tempo > 5) { this.et = 'tirar'; J.pizza.assada = 1; J.pizza.img = null; som.dingdong(); fala('Ficou pronta! Tira a pizza do forno!', 'PRONTA! TIRA DO FORNO!'); } }
     if (this.et === 'tirar') { this.fu = (this.fu || 0) - dt; if (this.fu < 0) { this.fu = .15; faisca(640 + rnd(-120, 120), 230, 1, ['rgba(255,255,255,.7)'], { g: -120, v: 60, r: 24, vida: 1.4 }); } }
   },
   desenha() {
@@ -318,7 +341,7 @@ CENAS.cozinha = {
   passa(x, y, toque) {
     const dx = x - PX, dy = y - PY, d = Math.hypot(dx, dy); if (d > REC + 25) return;
     if (this.et === 'molho') { const r = J.facil ? 82 : 58; poeMolho(dx, dy, r); if (toque || Math.random() < .2) som.molho(); this.marca(dx, dy, r, .8, () => { poeMolho(0, 0, REC + 6); this.muda('queijo', 'Agora joga o queijo!', 'JOGA O QUEIJO!'); }); }
-    if (this.et === 'queijo') { const q = toque ? 14 : 4, r = J.facil ? 80 : 58; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .8, () => { for (let i = 0; i < 40; i++) poeQueijo(...noDisco(REC - 10)); const c = J.pedido.cob; this.muda('cob', 'Agora coloca ' + c.map(k => ING[k].nome).join(' e ') + '!', 'COLOCA ' + c.map(k => ING[k].nome.toUpperCase()).join(' E ') + '!'); }); }
+    if (this.et === 'queijo') { const q = toque ? 14 : 4, r = J.facil ? 80 : 58; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .8, () => { for (let i = 0; i < 40; i++) poeQueijo(...noDisco(REC - 10)); const c = J.pedido.cob; this.muda('cob', 'Agora coloca ' + ING[c[0]].nome + '!', 'COLOCA ' + c.map(k => ING[k].nome.toUpperCase()).join(' E ') + '!'); }); }
   },
   marca(dx, dy, r, alvo, fim) { let tot = 0; for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) { if (Math.hypot(x, y) > REC - 15) continue; tot++; if (dist(x, y, dx, dy) < r) this.cel.add(x + '|' + y); } if (this.cel.size >= tot * alvo) fim(); },
   faltando() { for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) if (Math.hypot(x, y) <= REC - 15 && !this.cel.has(x + '|' + y)) return { x: PX + x, y: PY + y }; return null; },
@@ -328,10 +351,10 @@ CENAS.cozinha = {
     if (et === 'massa' && perto(x, y, PX, PY, 290)) { this.ux = x; this.uy = y; this.ac = 0; this.amassa(x, y); }
     if (et === 'molho' || et === 'queijo') this.passa(x, y, true);
     if (et === 'cob') { if (this.ok() && perto(x, y, 1130, 600, 90)) { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; som.plim(); fala('Coloca a pizza no forno!', 'COLOCA NO FORNO!'); return; }
-      const c = J.pedido.cob, i = c.findIndex((k, i) => perto(x, y, 170, c.length > 1 ? 270 + i * 230 : 390, 125)); if (i >= 0) { this.sel = this.arr = c[i]; som.pop(); } else { this.arr = 0; if (this.poe(x, y, this.sel) && c.length > 1 && this.conta(this.sel) === 3) { const f = c.find(k => this.conta(k) < 3); if (f) { this.sel = f; fala('Agora ' + ING[f].nome + '!', 'AGORA ' + ING[f].nome.toUpperCase() + '!'); } } } }
-    if (et === 'forno' && !this.indo && y > 250) { this.indo = true; som.pop(); anima(this.p, { y: 500, s: .8, f: .375 }, .7, () => { this.et = 'assando'; this.tempo = 0; fala('Está assando! Hum, que cheirinho bom!', 'ASSANDO... QUE CHEIRINHO!'); }); }
+      const c = J.pedido.cob, i = c.findIndex((k, i) => perto(x, y, 170, c.length > 1 ? 270 + i * 230 : 390, 125)); if (i >= 0) { this.sel = this.arr = c[i]; som.pop(); } else { this.arr = 0; if (this.poe(x, y, this.sel) && c.length > 1 && this.conta(this.sel) === 3) { const f = c.find(k => this.conta(k) < 3); if (f) { this.sel = f; fala('Agora coloca ' + ING[f].nome + '!', 'AGORA ' + ING[f].nome.toUpperCase() + '!'); } } } }
+    if (et === 'forno' && !this.indo && y > 250) { this.indo = true; som.pop(); anima(this.p, { y: 500, s: .8, f: .375 }, .7, () => { this.et = 'assando'; this.tempo = 0; fala('Está assando! Que cheirinho bom!', 'ASSANDO... QUE CHEIRINHO!'); }); }
     if (et === 'tirar' && x > 300 && x < 980) { som.plim(); this.et = 'cortar'; this.ct = { on: false, k: 0 }; this.p = { x: PX, y: PY, s: 1 }; festaCores(PX, PY); fala('Agora corta a pizza!', 'CORTA A PIZZA!'); }
-    if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { som.plim(); festaCores(PX, PY); depois(1, () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
+    if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { som.plim(); festaCores(PX, PY); depois(1, () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda a pizza na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
     if (et === 'caixa') { const k = this.cx; if (this.fechou) { if (perto(x, y, 1130, 600, 95)) { som.plim(); vai('moto'); } return; } if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { this.fechou = true; som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar de moto!', 'VAMOS ENTREGAR!'); }); }); }
   },
   arrasta(x, y) {
@@ -354,7 +377,7 @@ CENAS.moto = {
     this.d = 0; this.fim = J.facil ? 6200 : 8200; this.v = 0; this.f = 1; this.y = FAIXA[1]; this.tr = 0; this.pulo = 0; this.obj = []; this.bz = 0; this.mt = 0;
     for (let x = 1300, i = 0; x < this.fim - 700; x += rnd(300, 390), i++) { const f = Math.floor(rnd(0, 3)); this.obj.push({ x, f, t: 'estrela' });
       if (i % 2) this.obj.push({ x: x + 60, f: (f + 1 + Math.floor(rnd(0, 2))) % 3, t: pick(['cone', 'poca', 'pato']) }); }
-    fala(J.facil ? 'Vrum, vrum! Aperta a buzina!' : 'Vrum, vrum! Pega as estrelas! Aperta em cima ou embaixo para desviar!', J.facil ? 'VRUM! APERTA A BUZINA!' : 'PEGA AS ESTRELAS!');
+    fala(J.facil ? 'Vamos de moto! Aperta a buzina!' : 'Vamos de moto! Pega as estrelas! Aperta em cima ou embaixo para desviar!', J.facil ? 'VRUM! APERTA A BUZINA!' : 'PEGA AS ESTRELAS!');
   },
   passo(dt) {
     const falta = this.fim - this.d, alvo = this.chegou ? 0 : falta < 500 ? clamp(falta * .9, 60, 400) : this.tr > 0 ? 210 : 410;
@@ -367,7 +390,7 @@ CENAS.moto = {
       if (o.t === 'estrela') { J.estrelas++; som.plim(); faisca(x, FAIXA[o.f] - 50, 12, ['#ffd23c', '#fff3a8'], { tipo: 'estrela' }); }
       else if (o.t === 'pato') { o.fuga = true; som.quac(); }
       else { this.tr = .8; som.bate(); if (o.t === 'poca') faisca(x, FAIXA[o.f], 22, ['#6cc4f0', '#bfe8ff'], { sobe: 260 }); else { o.voa = 0; anima(o, { voa: 1 }, .8); } } });
-    if (falta < 12 && !this.chegou) { this.chegou = true; this.d = this.fim; som.festa(); festaCores(700, 350, 40); fala('Chegamos ' + (J.pedido.dest === 'casa' ? 'na casa!' : 'no shopping!'), 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
+    if (falta < 12 && !this.chegou) { this.chegou = true; this.d = this.fim; som.festa(); festaCores(700, 350, 40); fala(J.pedido.dest === 'casa' ? 'Chegamos na casa!' : 'Chegamos no shopping!', 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
   },
   desenha() {
     const d = this.d; rr(-M, -M, W + 2 * M, H + M, 0, '#aee3ff'); ci(170, 170, 58, '#ffe06b', '#ffc93c', 8);
@@ -408,7 +431,7 @@ CENAS.moto = {
 function entregue(c, x, y) { // festa comum às duas entregas
   c.deu = true; som.festa(); festaCores(x, y, 40); faisca(x, y - 60, 14, ['#ff5c7a'], { tipo: 'coracao', g: -80 });
   entregas++; try { localStorage.setItem('pizza.entregas', entregas); } catch (e) {}
-  fala('Oba! Minha pizza! Muito ' + (J.pedido.cli === 'vovoa' ? 'obrigada' : 'obrigado') + '! Vem comer comigo!', 'OBA! VEM COMER COMIGO!'); depois(4, () => vai('comer'));
+  fala('Oba! Minha pizza! Muito ' + (J.pedido.cli === 'vovoa' ? 'obrigada' : 'obrigado') + '! Vem comer comigo!', 'OBA! VEM COMER COMIGO!', J.pedido.cli); depois(4, () => vai('comer'));
 }
 CENAS.casa = {
   entra() { this.ab = 0; this.cx = { x: 420, y: 470, s: .5 }; fala('Toca a campainha!', 'TOCA A CAMPAINHA!'); },
@@ -423,7 +446,7 @@ CENAS.casa = {
     gente(J.quem, 420, 690, 1.12, { t: T, bracos: this.deu ? 1 : 0 }); if (!this.sumiu) caixa(this.cx.x, this.cx.y + 90, this.cx.s, 0);
   },
   toque(x, y) {
-    if (!this.tk) { if (perto(x, y, 1000, 400, 130)) { this.tk = true; som.dingdong(); depois(1.1, () => anima(this, { ab: 1 }, .6, () => { this.pode = true; fala('Oi! Minha pizza chegou?', 'ENTREGA A PIZZA!'); })); } else if (x > 560 && x < 890) som.massa(); return; }
+    if (!this.tk) { if (perto(x, y, 1000, 400, 130)) { this.tk = true; som.dingdong(); depois(1.1, () => anima(this, { ab: 1 }, .6, () => { this.pode = true; fala('Oi! A minha pizza chegou?', 'ENTREGA A PIZZA!', J.pedido.cli); })); } else if (x > 560 && x < 890) som.massa(); return; }
     if (this.pode && !this.ent && y > 150) { this.ent = true; som.pop(); anima(this.cx, { x: 725, y: 440, s: .55 }, .7, () => entregue(this, 725, 350), suave, 120); }
   },
   dica() { return !this.tk ? { x: 1000, y: 400 } : this.pode && !this.ent ? { x: this.cx.x, y: 540 } : null; },
@@ -432,7 +455,7 @@ CENAS.casa = {
 // ===== ENTREGA NO SHOPPING =====
 const AND = [690, 495, 300]; // chão de cada andar
 CENAS.shopping = {
-  entra() { this.p = { x: 200, y: AND[0] }; this.el = { y: AND[0], ab: 1 }; this.cx = null; fala('Chegamos no shopping! Aperta o elevador para subir!', 'APERTA O ELEVADOR!'); },
+  entra() { this.p = { x: 200, y: AND[0] }; this.el = { y: AND[0], ab: 1 }; this.cx = null; fala('Aperta o elevador para subir!', 'APERTA O ELEVADOR!'); },
   loja(x, y, w, cor, nome, fn) { rr(x, y - 150, w, 150, 6, cor, INK, 5); const n = Math.round(w / 30), l = w / n; for (let i = 0; i < n; i++) rr(x + i * l, y - 150, l, 24, 0, i % 2 ? '#fff' : '#ee4b3a', INK, 3); text(nome, x + w / 2, y - 108, 25, INK, { max: w - 16 }); fn(x + w / 2, y - 48); },
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#ffe9f1'); rr(-M, AND[0], W + 2 * M, H + M, 0, '#c9a5d8', INK, 6);
@@ -458,7 +481,7 @@ CENAS.shopping = {
   },
   toque(x, y) {
     if (!this.foi) { if (x > 520 && x < 870 && y > 80) { this.foi = this.anda = true; som.plim();
-      anima(this.p, { x: 640 }, 1.4, () => { this.dentro = true; this.anda = false; anima(this.el, { ab: 0 }, .4, () => { fala('Subindo!', 'SUBINDO...'); anima(this.el, { y: AND[1] }, 1.3, () => { som.bip(); anima(this.el, { y: AND[2] }, 1.3, () => { som.dingdong(); anima(this.el, { ab: 1 }, .4, () => { this.dentro = false; this.anda = true; this.p = { x: 640, y: AND[2] }; anima(this.p, { x: 830 }, .9, () => { this.anda = false; this.pode = true; fala('Entrega a pizza na mesa!', 'ENTREGA A PIZZA!'); }); }); }); }); }); }); } return; }
+      anima(this.p, { x: 640 }, 1.4, () => { this.dentro = true; this.anda = false; anima(this.el, { ab: 0 }, .4, () => { fala('Estamos subindo!', 'SUBINDO...'); anima(this.el, { y: AND[1] }, 1.3, () => { som.bip(); anima(this.el, { y: AND[2] }, 1.3, () => { som.dingdong(); anima(this.el, { ab: 1 }, .4, () => { this.dentro = false; this.anda = true; this.p = { x: 640, y: AND[2] }; anima(this.p, { x: 830 }, .9, () => { this.anda = false; this.pode = true; fala('Entrega a pizza na mesa!', 'ENTREGA A PIZZA!'); }); }); }); }); }); }); } return; }
     if (this.pode && !this.ent && y < 340 && x > 720) { this.ent = true; som.pop(); this.cx = { x: 874, y: AND[2] - 60 }; anima(this.cx, { x: 960, y: AND[2] - 88 }, .6, () => entregue(this, 1000, 200), suave, 70); }
   },
   dica() { return !this.foi ? { x: 790, y: 600 } : this.pode && !this.ent ? { x: 960, y: 230 } : null; },
@@ -488,7 +511,7 @@ CENAS.comer = {
   morde() {
     const f = this.na; if (!f || !f.pronta) return; f.m++; som.nhac(); this.mast = .45; const b = this.boca(); faisca(b.x - 40, b.y, 12, ['#ffd766', '#e2a251', '#d8372a'], { v: 240 });
     onCanvas(f.c, () => { g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; const d = f.m === 1 ? 20 : 95; for (let i = -2; i <= 2; i++) { const a = f.a + i * .42; ci(PR + Math.cos(f.a) * d + Math.cos(a) * 50, PR + Math.sin(f.a) * d + Math.sin(a) * 50, 34, '#000'); } ci(PR + Math.cos(f.a) * d * .6, PR + Math.sin(f.a) * d * .6, f.m === 1 ? 60 : 105, '#000'); });
-    if (f.m >= 3) { f.est = 'foi'; this.na = null; this.comeu++; fala(pick(['Nham nham!', 'Que delícia!', 'Hum, gostoso!', 'Mais uma!']), 'NHAM NHAM!');
+    if (f.m >= 3) { f.est = 'foi'; this.na = null; this.comeu++; fala(pick(['Que delícia!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!']), 'NHAM NHAM!');
       if (this.comeu === 6) depois(.9, () => { som.arroto(); fala('Ops! Que barriga cheia!', 'BURP! BARRIGA CHEIA!'); depois(2.4, () => vai('festa')); }); }
     else { anima(f, { x: f.x + 62 }, .2); }
   },
@@ -505,7 +528,7 @@ CENAS.comer = {
 
 // ===== FESTA =====
 CENAS.festa = {
-  entra() { som.festa(); this.c = 0; fala(`Parabéns, ${GENTE[J.quem].nome}! Você é demais!`, 'PARABÉNS!'); },
+  entra() { som.festa(); this.c = 0; fala(comNome('Parabéns', GENTE[J.quem].nome, 'Você é demais!'), 'PARABÉNS!'); },
   passo(dt) { this.c -= dt; if (this.c < 0) { this.c = .25; faisca(rnd(0, W), -10, 5, CORES, { sobe: -80, g: 220, vida: 3, v: 160 }); } },
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#8e5bd0'); at(640, 380, 1, T * .15, () => { for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1700, i * TAU / 12, (i + .5) * TAU / 12); g.closePath(); paint('#9d6cdc'); } });
@@ -528,7 +551,7 @@ const pos = e => [(e.clientX * cv._d - ox) / esc, (e.clientY * cv._d - oy) / esc
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); ligaSom(); const [x, y] = pos(e); ocioso = 0;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-  if (perto(x, y, 1232, 46, 44)) { mudo = !mudo; if (saida) saida.gain.value = mudo ? 0 : 1; if (mudo) try { speechSynthesis.cancel(); } catch (_) {} return; }
+  if (perto(x, y, 1232, 46, 44)) { mudo = !mudo; if (saida) saida.gain.value = mudo ? 0 : 1; if (mudo) calaVoz(); return; }
   if (cena.nome !== 'inicio' && perto(x, y, 48, 46, 46)) { segura = .001; ponteiro.casa = e.pointerId; return; }
   if (trans || trava > 0) return;
   // solta o dedo anterior se outro dedo chegar (mãozinhas apoiadas na tela)
