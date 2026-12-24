@@ -1,5 +1,5 @@
 'use strict';
-// ---------- Som (tudo sintetizado, sem arquivos) ----------
+// ---------- Som (efeitos sintetizados; músicas em musicas.js e vozes em vozes.js) ----------
 let AC = null, saida = null, mudo = false;
 function ligaSom() {
   try {
@@ -46,15 +46,41 @@ const som = {
   rugido: () => { nota(150, .7, { tipo: 'sawtooth', ate: 75, vol: .14 }); chiado(.6, 420, .4); },
   quac: () => { nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08 }); nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08, em: .16 }); },
 };
-// musiquinha de fundo
+// melodia simples: só toca se as músicas não carregarem
 const MEL = [523, 0, 659, 784, 0, 659, 880, 784, 0, 659, 587, 0, 523, 587, 659, 0, 698, 0, 880, 1047, 0, 880, 784, 659, 0, 587, 659, 587, 523, 0, 0, 0];
 const BAI = [131, 131, 175, 131, 175, 131, 196, 131];
 let mPasso = 0, mTempo = 0;
-function musica(dt) {
-  if (cena.nome === 'telefone' && !cena.atendeu) return;
+function melodia(dt) {
   mTempo -= dt; if (mTempo > 0) return; mTempo = .21;
   const i = mPasso++ % 32; if (MEL[i]) nota(MEL[i], .2, { vol: .028, tipo: 'triangle' });
   if (i % 4 === 0) nota(BAI[i / 4], .3, { vol: .05, tipo: 'triangle' });
+}
+// trilha sonora: uma música para cada parte da história; o volume baixa sozinho quando alguém fala
+const TRILHA = { cozinha: 'cozinha', comer: 'cozinha', moto: 'moto', festa: 'festa' }; // o resto usa 'tema'
+const VOL_MUSICA = .34, VOL_FALANDO = .12, EMENDA = .5;
+const musPronta = {}; // músicas já decodificadas
+let mus = null, musSaida = null, musVol = 0;
+function pegaMusica(k) {
+  if (!musPronta[k]) { const m = musPronta[k] = {}; decodifica64(MUSICAS[k]).then(b => { m.som = b; }).catch(() => { m.erro = true; }); }
+  return musPronta[k];
+}
+function paraMusica(seg) {
+  if (!mus) return; const t = AC.currentTime, v = mus.v.gain;
+  v.cancelScheduledValues(t); v.setTargetAtTime(0, t, seg / 4); mus.f.stop(t + seg); mus = null;
+}
+function musica(dt) {
+  if (!AC || AC.state !== 'running') return;
+  const k = cena.nome === 'telefone' && !cena.atendeu ? null : TRILHA[cena.nome] || 'tema';
+  if (mus && mus.k !== k) paraMusica(.8);
+  if (!k) return;
+  if (!window.MUSICAS || !MUSICAS[k]) return melodia(dt);
+  const m = pegaMusica(k), t = AC.currentTime; if (m.erro) return melodia(dt); if (!m.som) return;
+  if (!musSaida) { musSaida = AC.createGain(); musSaida.gain.value = 0; musSaida.connect(saida); }
+  const alvo = falando ? VOL_FALANDO : VOL_MUSICA; if (alvo !== musVol) { musVol = alvo; musSaida.gain.setTargetAtTime(alvo, t, .12); }
+  if (mus && t < mus.fim - EMENDA) return;
+  // começa a música, ou emenda a próxima volta por cima do finalzinho da anterior
+  const f = AC.createBufferSource(), v = AC.createGain(); f.buffer = m.som; f.connect(v).connect(musSaida);
+  v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + (mus ? .05 : .5)); f.start(t); mus = { k, f, v, fim: t + m.som.duration };
 }
 // voz em português
 let voz = null;
@@ -64,13 +90,11 @@ let legenda = '', legT = 0, vozFonte = null, vozVez = 0, falando = false;
 const vozPronta = {}; // áudios já decodificados
 const chave = (quem, t) => (quem + ':' + t).toLowerCase();
 function calaVoz() { vozVez++; falando = false; try { if (vozFonte) vozFonte.stop(); } catch (e) {} vozFonte = null; try { speechSynthesis.cancel(); } catch (e) {} }
-function decodifica(c) {
-  if (!vozPronta[c]) {
-    const s = atob(VOZES[c]), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-    vozPronta[c] = new Promise((ok, erro) => AC.decodeAudioData(b.buffer, ok, erro));
-  }
-  return vozPronta[c];
+function decodifica64(t) {
+  const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return new Promise((ok, erro) => AC.decodeAudioData(b.buffer, ok, erro));
 }
+const decodifica = c => vozPronta[c] || (vozPronta[c] = decodifica64(VOZES[c]));
 // t: uma fala ou uma lista de falas em sequência; quem: 'n' (narração) ou um cliente
 function fala(t, curta, quem = 'n') {
   const partes = [].concat(t); legenda = curta; legT = 0; calaVoz();
@@ -578,7 +602,7 @@ CENAS.comer = {
   morde() {
     const f = this.na; if (!f || !f.pronta) return; f.m++; som.nhac(); this.mast = .45; const b = this.boca(); faisca(b.x - 40, b.y, 12, ['#ffd766', '#e2a251', '#d8372a'], { v: 240 });
     onCanvas(f.c, () => { g.scale(2, 2); g.globalCompositeOperation = 'destination-out'; const d = f.m === 1 ? 20 : 95; for (let i = -2; i <= 2; i++) { const a = f.a + i * .42; ci(PR + Math.cos(f.a) * d + Math.cos(a) * 50, PR + Math.sin(f.a) * d + Math.sin(a) * 50, 34, '#000'); } ci(PR + Math.cos(f.a) * d * .6, PR + Math.sin(f.a) * d * .6, f.m === 1 ? 60 : 105, '#000'); });
-    if (f.m >= 3) { f.est = 'foi'; this.na = null; this.comeu++; fala(pick(['Que delícia!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!']), 'NHAM NHAM!');
+    if (f.m >= 3) { f.est = 'foi'; this.na = null; this.comeu++; fala(pick(['Que pizza gostosa!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!']), 'NHAM NHAM!');
       if (this.comeu === 6) depois(.9, () => { som.arroto(); fala('Ops! Que barriga cheia!', 'BURP! BARRIGA CHEIA!'); depois(2.4, () => vai('festa')); }); }
     else { anima(f, { x: f.x + 62 }, .2); }
   },

@@ -34,7 +34,7 @@ FALAS = [
     'Guarda a pizza na caixa!', 'Prontinho! Vamos entregar a pizza!', 'Vamos lá! Aperta para pular!',
     'Oba! Sobe no dinossauro!', 'Oba! Sobe no leão!', 'Oba! Sobe no tubarão!', 'Oba! Sobe no dragão!', 'Chegamos na casa!', 'Chegamos no shopping!',
     'Toca a campainha!', 'Aperta o elevador para subir!', 'Estamos subindo!', 'Entrega a pizza na mesa!', 'Hora de comer! Pega uma fatia!',
-    'Que delícia!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!', 'Ops! Que barriga cheia!', 'Segura a casinha para sair.',
+    'Que pizza gostosa!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!', 'Ops! Que barriga cheia!', 'Segura a casinha para sair.',
     'Cria o seu personagem!', 'Escolhe o rosto e o cabelo!', 'Agora escolhe a roupa!', 'Quem vai levar a pizza?', 'Ficou demais!', 'Que surpresa legal!',
 ]
 OI = {'vovoa': 'Alô! Quem está falando é a vovó!', 'vovoo': 'Alô! Quem está falando é o vovô!', 'dino': 'Alô! Aqui é o dinossauro!', 'gato': 'Miau! Alô! Aqui é o gatinho!',

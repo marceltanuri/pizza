@@ -1,6 +1,6 @@
 // Offline: página sempre tenta a rede primeiro; arquivos com ?v= vêm do cache. Ao mudar um arquivo, suba V aqui e no index.html.
-const V = 6, NOME = 'pizza-' + V;
-const ARQ = ['./', `vozes.js?v=${V}`, `arte.js?v=${V}`, `jogo.js?v=${V}`, `perfil.js?v=${V}`, `app.js?v=${V}`, 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const V = 7, NOME = 'pizza-' + V;
+const ARQ = ['./', `vozes.js?v=${V}`, `musicas.js?v=${V}`, `arte.js?v=${V}`, `jogo.js?v=${V}`, `perfil.js?v=${V}`, `app.js?v=${V}`, 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NOME).then(c => c.addAll(ARQ)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('pizza-') && n !== NOME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
