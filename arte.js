@@ -122,9 +122,11 @@ const GENTE = { // clientes; os jogadores (p1, p2, p3) são montados em perfil.j
   vovoo: { nome: 'Vovô', fala: 'Alô! Quem está falando é o vovô!', pele: '#eab98d', cabelo: '#e6e3ea', roupa: '#4f9d69', cab: 'careca', oculos: 1, bigode: 1 },
   dino: { nome: 'Dino', fala: 'Alô! Aqui é o dinossauro!', pele: '#7fce6b', roupa: '#7fce6b', bicho: 'dino' },
   gato: { nome: 'Gatinho', fala: 'Miau! Alô! Aqui é o gatinho!', pele: '#ffb347', roupa: '#ffb347', bicho: 'gato' },
+  leao: { nome: 'Leão', fala: 'Alô! Quem está falando é o leão!', pele: '#ffc24d', roupa: '#ffc24d', bicho: 'leao' },
+  dragao: { nome: 'Dragão', fala: 'Alô! Quem está falando é o dragão!', pele: '#f0705c', roupa: '#f0705c', bicho: 'dragao' },
   robo: { nome: 'Robô', fala: 'Bip bop! Alô! Quem está falando é o robô!', pele: '#b9cbd9', roupa: '#8fa9bd', bicho: 'robo' },
 };
-const CLIENTES = ['vovoa', 'dino', 'gato', 'vovoo', 'robo'];
+const CLIENTES = ['vovoa', 'dino', 'leao', 'gato', 'vovoo', 'dragao'];
 // o: boca ('riso'|'aberta'|'mastiga'), bracos (0..1 levantados), t (tempo), rosto (só cabeça)
 function gente(k, x, y, s, o = {}) {
   const p = GENTE[k], t = o.t || 0;
@@ -133,13 +135,13 @@ function gente(k, x, y, s, o = {}) {
     if (!o.rosto) {
       const up = o.bracos || 0, sw = Math.sin(t * 9) * .15 * up;
       if (p.jogador) costas(p);
-      if (p.bicho === 'dino') svg('M40-60 Q120-50 128-6 Q80-14 36-14Z', p.pele, INK);
-      if (p.bicho === 'gato') svg('M44-40 Q104-40 92-104', null, INK, 24), svg('M44-40 Q104-40 92-104', null, p.pele, 14);
+      if (p.bicho === 'dino' || p.bicho === 'dragao') svg('M40-60 Q120-50 128-6 Q80-14 36-14Z', p.pele, INK);
+      if (p.bicho === 'gato' || p.bicho === 'leao') svg('M44-40 Q104-40 92-104', null, INK, 24), svg('M44-40 Q104-40 92-104', null, p.pele, 14);
       rr(-42, -50, 34, 48, 12, p.bicho && !p.jogador ? p.pele : p.roupaTipo === 'macacao' ? p.roupa : '#4b5b8c', INK); rr(8, -50, 34, 48, 12, p.bicho && !p.jogador ? p.pele : p.roupaTipo === 'macacao' ? p.roupa : '#4b5b8c', INK);
       el(-28, -4, 26, 12, p.bicho && !p.jogador ? p.pele : '#c0392b', INK); el(28, -4, 26, 12, p.bicho && !p.jogador ? p.pele : '#c0392b', INK);
       [-1, 1].forEach(d => at(d * 50, -122, 1, d * (-.25 - up * 2.1 + sw * d), () => { rr(-13, -4, 26, 74, 13, p.roupa, INK); ci(0, 70, 16, p.pele, INK); }));
       if (p.jogador) tronco(p); else rr(-56, -146, 112, 112, 34, p.roupa, INK);
-      if (!p.jogador && (p.bicho === 'dino' || p.bicho === 'gato')) el(0, -84, 34, 40, '#fff1c9');
+      if (!p.jogador && p.bicho && p.bicho !== 'robo') el(0, -84, 34, 40, '#fff1c9');
       if (!p.jogador && p.bicho === 'robo') { rr(-32, -118, 64, 48, 8, '#dfeaf2', INK, 4); ci(-14, -94, 7, '#ee4b3a'); ci(8, -94, 7, '#ffd23c'); }
     }
     const cy = o.rosto ? 0 : -212;
@@ -148,6 +150,9 @@ function gente(k, x, y, s, o = {}) {
 }
 function cabeca(p, o, t) {
   const c = p.cabelo; if (p.bicho) p = { ...p, cab: null }; else if (p.jogador) cabeloAtras(p);
+  if (p.bicho === 'leao') { for (let i = 0; i < 12; i++) ci(Math.cos(i * TAU / 12) * 74, Math.sin(i * TAU / 12) * 70, 25, '#c8692c', INK); ci(0, 0, 80, '#c8692c'); [-1, 1].forEach(d => { ci(d * 50, -60, 19, p.pele, INK); ci(d * 50, -60, 9, '#ffe6cc'); }); }
+  if (p.bicho === 'tubarao') { svg('M-34-52 Q-10-86 26-118 Q22-82 40-50Z', p.pele, INK); [-1, 1].forEach(d => svg(`M${d * 62} 8 Q${d * 108} 14 ${d * 112} 50 Q${d * 82} 46 ${d * 56} 38Z`, p.pele, INK)); }
+  if (p.bicho === 'dragao') { [-1, 1].forEach(d => { svg(`M${d * 26}-58 Q${d * 34}-96 ${d * 62}-112 Q${d * 66}-76 ${d * 56}-42Z`, '#ffe6a8', INK); svg(`M${d * 62}-14 L${d * 106}-34 L${d * 96} 0 L${d * 104} 22 L${d * 64} 20Z`, p.pele, INK); }); poly([-14, -62, 0, -98, 14, -62], '#ffb23e', INK); }
   if (p.bicho === 'urso') [-1, 1].forEach(d => { ci(d * 54, -52, 25, p.pele, INK); ci(d * 54, -52, 12, '#ffd9b8'); });
   if (p.bicho === 'coelho') [-1, 1].forEach(d => at(d * 34, -84, 1, d * .16, () => { el(0, 0, 20, 52, p.pele, INK); el(0, 4, 9, 34, '#ff9fbd'); }));
   if (p.bicho === 'dino') [[-48, -56], [-14, -78], [24, -74]].forEach(q => svg(`M${q[0] - 18} ${q[1] + 22} L${q[0]} ${q[1] - 16} L${q[0] + 20} ${q[1] + 16}Z`, '#ff8b4a', INK));
@@ -168,6 +173,9 @@ function cabeca(p, o, t) {
     if (p.bicho === 'robo') { ci(x, -8, 19, '#fff', INK, 4); ci(x + 2, -8, pisca ? 3 : 10, '#2a6fdb'); return; }
     if (pisca) line(x - 8, -4, x + 8, -4, INK, 5); else { el(x, -4, 9, 12, INK); ci(x + 3, -9, 3.5, '#fff'); }
   });
+  if (p.bicho === 'leao') { el(0, 27, 32, 22, '#ffe6cc', INK, 3); el(0, 13, 10, 7, '#8a4a2a', INK, 2); }
+  if (p.bicho === 'tubarao') { g.save(); g.beginPath(); g.ellipse(0, 0, 69, 65, 0, 0, TAU); g.clip(); el(0, 62, 74, 50, '#f2f7fb'); g.restore(); }
+  if (p.bicho === 'dragao') { el(0, 24, 38, 24, '#ffd9a0', INK, 3); ci(-10, 13, 4, INK); ci(10, 13, 4, INK); }
   if (p.bicho === 'urso') el(0, 26, 34, 24, '#ffe6cc', INK, 3); 
   if (p.bicho === 'urso' || p.bicho === 'coelho') el(0, 13, 9, 6, p.bicho === 'urso' ? INK : '#e0607a', INK, 2);
   if (p.jogador) oculos(p.oculos); else if (p.oculos) { ci(-26, -4, 22, null, '#5a4a8a', 5); ci(26, -4, 22, null, '#5a4a8a', 5); line(-5, -4, 5, -4, '#5a4a8a', 5); }
@@ -176,7 +184,7 @@ function cabeca(p, o, t) {
   if (p.bigode) svg('M0 16 Q-32 8-38 28 Q-16 34 0 22 Q16 34 38 28 Q32 8 0 16Z', '#e6e3ea', INK, 4);
   if (o.boca === 'aberta') { el(0, 36, 25, 23, '#8a2430', INK); el(0, 48, 14, 8, '#ff7d86'); }
   else if (o.boca === 'mastiga') { const m = Math.sin(t * 22); el(0, 32, 17, 8 + m * 4, '#8a2430', INK); el(-40, 24, 16 + m * 3, 13, p.pele); el(40, 24, 16 - m * 3, 13, p.pele); }
-  else svg('M-20 28 Q0 50 20 28', null, INK, 6);
+  else { svg('M-20 28 Q0 50 20 28', null, INK, 6); if (p.bicho === 'tubarao') [-10, 0, 10].forEach(x => poly([x - 5, 37 - Math.abs(x) * .25, x + 5, 37 - Math.abs(x) * .25, x, 46 - Math.abs(x) * .25], '#fff', INK, 2)); }
 }
 
 // ---------- Objetos ----------

@@ -2,7 +2,7 @@
 // ---------- Personalização: opções, perfis salvos no aparelho, roupas, chapéus e veículos ----------
 const CORES8 = ['#3d8fe0', '#ff7fa8', '#43b36b', '#ee4b3a', '#ffc62e', '#9a6fd0', '#ff8b3d', '#3fc1c9'];
 const OPC = {
-  avatar: ['crianca', 'dino', 'gato', 'robo', 'urso', 'coelho'],
+  avatar: ['crianca', 'dino', 'leao', 'tubarao', 'dragao', 'gato', 'urso', 'coelho', 'robo'],
   genero: ['menino', 'menina'], tam: ['pequeno', 'grande'],
   pele: ['#fde0c5', '#f6c9a0', '#e3a878', '#c68642', '#96592f', '#5f3a22'],
   pelo: ['#7fce6b', '#ffb347', '#b9cbd9', '#b9825a', '#fff4e6', '#ff9fbd', '#8ecbf2', '#b89be0'],
@@ -11,12 +11,13 @@ const OPC = {
   oculos: ['nenhum', 'redondo', 'escuro', 'estrela'],
   roupaTipo: ['avental', 'listrada', 'macacao', 'vestido', 'heroi', 'estrela'], roupa: CORES8,
   chapeu: ['chef', 'bone', 'coroa', 'laco', 'flor', 'nenhum'],
-  vTipo: ['moto', 'carro', 'bici', 'caminhao', 'foguete', 'trator'], vCor: CORES8,
+  vTipo: ['dino', 'leao', 'tubarao', 'dragao', 'moto', 'carro', 'bici', 'caminhao', 'foguete', 'trator'], vCor: CORES8,
   adesivo: ['pizza', 'estrela', 'coracao', 'raio', 'flor', 'nenhum'],
 };
-const PELO_DE = { dino: 0, gato: 1, robo: 2, urso: 3, coelho: 4 };
-const BASE = { avatar: 'crianca', genero: '', tam: 'grande', pele: OPC.pele[1], pelo: OPC.pelo[0], cab: 'curto', cabelo: '#7a4a2b', oculos: 'nenhum', roupaTipo: 'avental', roupa: '#3d8fe0', chapeu: 'chef', vTipo: 'moto', vCor: '#ee4b3a', adesivo: 'pizza' };
-const PADRAO = [{}, { tam: 'pequeno', cab: 'cachos', roupa: '#ff7fa8' }, { cabelo: '#2b2024', roupa: '#43b36b' }].map(p => ({ ...BASE, ...p }));
+const MONTARIAS = ['dino', 'leao', 'tubarao', 'dragao'], COR_DE = { dino: '#43b36b', leao: '#ffc62e', tubarao: '#3d8fe0', dragao: '#ee4b3a' };
+const PELO_DE = { leao: 1, tubarao: 6, dragao: 7, dino: 0, gato: 1, robo: 2, urso: 3, coelho: 4 };
+const BASE = { avatar: 'crianca', genero: '', tam: 'grande', pele: OPC.pele[1], pelo: OPC.pelo[0], cab: 'curto', cabelo: '#7a4a2b', oculos: 'nenhum', roupaTipo: 'avental', roupa: '#3d8fe0', chapeu: 'chef', vTipo: 'dino', vCor: '#43b36b', adesivo: 'pizza' };
+const PADRAO = [{}, { tam: 'pequeno', cab: 'cachos', roupa: '#ff7fa8', vTipo: 'leao', vCor: '#ffc62e' }, { cabelo: '#2b2024', roupa: '#43b36b', vTipo: 'dragao', vCor: '#ee4b3a' }].map(p => ({ ...BASE, ...p }));
 const PERFIS = (() => {
   let s = []; try { s = JSON.parse(localStorage.getItem('pizza.perfis')) || []; } catch (e) {}
   return PADRAO.map((p, i) => { const r = { ...p }; for (const k in OPC) if (s[i] && OPC[k].includes(s[i][k])) r[k] = s[i][k]; return r; });
@@ -116,6 +117,42 @@ function veiculo(x, y, s, p, t, rot = 0, com = true) {
       svg('M-96-112 L-146-172 L-100-172 L-44-122Z', c, INK, 6); svg('M-96-44 L-146 0 L-96 0 L-40-34Z', c, INK, 6);
       svg('M-130-116 Q-20-140 60-118 Q130-98 156-78 Q130-56 60-38 Q-20-18-130-40Z', '#f4f6fa', INK, 6); svg('M70-115 Q130-98 156-78 Q130-56 70-41 Q88-78 70-115Z', c, INK, 6);
       ci(34, -78, 22, '#bfe8ff', INK, 6); adesivo(a, -58, -78, 1.05); }); }
+    if (k === 'dino') {
+      const a1 = Math.sin(t * 9) * .5, pt = (px, a) => at(px, -66, 1, a, () => { rr(-19, -10, 38, 74, 16, c, INK, 6); el(8, 62, 26, 11, c, INK, 5); });
+      pt(-52, -a1); pt(44, a1); svg('M-70-120 Q-150-116-186-58 Q-120-60-66-52Z', c, INK, 6);
+      [[-104, -104], [-138, -88]].forEach(q => svg(`M${q[0] - 13} ${q[1] + 6} L${q[0] - 6} ${q[1] - 20} L${q[0] + 14} ${q[1] - 2}Z`, '#ff8b4a', INK, 4));
+      if (com) { busto(p, -14, -212); cabV(p, -12, -248, .7, t); }
+      bau(-126, -196, a);
+      svg('M-96-90 Q-88-138-20-136 Q40-134 62-150 Q70-206 108-212 Q166-214 168-180 Q168-154 122-154 Q112-60 40-46 Q-84-36-96-90Z', c, INK, 6);
+      svg('M-60-60 Q10-34 74-76 Q40-58-60-60Z', 'rgba(255,255,255,.35)'); ci(122, -188, 8, INK); ci(125, -191, 3, '#fff'); svg('M134-166 Q150-162 162-172', null, INK, 5); g.globalAlpha *= .6; el(112, -172, 9, 6, '#ff8f8f'); g.globalAlpha /= .6;
+      pt(-24, a1); pt(74, -a1); if (com) { braco(p, -14, -172, 44, -160); perna('M-20-132 L20-120 L22-84'); el(32, -78, 22, 11, '#fff', INK, 5); }
+    }
+    if (k === 'leao') {
+      const a1 = Math.sin(t * 9) * .5, pt = (px, q) => at(px, -62, 1, q, () => { rr(-17, -10, 34, 70, 15, c, INK, 6); el(6, 58, 24, 11, c, INK, 5); });
+      const rb = Math.sin(t * 5) * 12; svg(`M-96-104 Q-150-96-158 ${-150 + rb}`, null, INK, 22); svg(`M-96-104 Q-150-96-158 ${-150 + rb}`, null, c, 11); ci(-158, -158 + rb, 19, '#c8692c', INK, 5);
+      pt(-62, -a1); pt(48, a1); if (com) { busto(p, -14, -204); cabV(p, -12, -240, .7, t); } bau(-122, -196, a);
+      rr(-106, -132, 206, 88, 42, c, INK, 6);
+      for (let i = 0; i < 11; i++) ci(112 + Math.cos(i * TAU / 11) * 50, -134 + Math.sin(i * TAU / 11) * 50, 20, '#c8692c', INK, 5); ci(112, -134, 55, '#c8692c');
+      [-1, 1].forEach(d => ci(112 + d * 34, -174, 13, c, INK, 5)); el(114, -132, 45, 43, c, INK, 6); el(126, -116, 24, 17, '#ffe6cc'); el(130, -127, 9, 6, '#8a4a2a'); ci(102, -142, 6.5, INK); ci(138, -142, 6.5, INK); svg('M114-112 Q126-100 140-113', null, INK, 5);
+      pt(-34, a1); pt(74, -a1); if (com) { braco(p, -14, -164, 42, -154); perna('M-20-130 L18-118 L20-82'); el(30, -76, 22, 11, '#fff', INK, 5); }
+    }
+    if (k === 'tubarao') { const b = Math.sin(t * 5) * 6;
+      for (let i = 0; i < 5; i++) el(-110 + i * 56, -8 + Math.sin(t * 7 + i * 1.6) * 5, 40, 17, i % 2 ? '#8fd6f5' : '#6cc4f0', '#3a92c4', 4);
+      at(0, b - 26, 1, 0, () => { const q = Math.sin(t * 8) * .18;
+        at(-112, -78, 1, q, () => svg('M10-14 Q-40-34-66-84 Q-14-72 14-30 Z M10 14 Q-36 28-56 62 Q-12 54 14 26Z', c, INK, 6));
+        if (com) { busto(p, -14, -190); cabV(p, -12, -226, .7, t); } bau(-122, -190, a);
+        svg('M-128-78 Q-60-134 40-130 Q134-124 166-78 Q130-26 30-26 Q-66-28-128-78Z', c, INK, 6); svg('M-84-58 Q0-34 88-52 Q130-58 158-72 Q124-30 30-29 Q-40-30-84-58Z', '#f2f7fb');
+        svg('M52-128 Q70-160 104-170 Q100-138 104-114Z', c, INK, 6); svg('M4-54 Q-8-14-46 0 Q-44-34-34-56Z', c, INK, 6);
+        ci(116, -90, 8, INK); ci(119, -93, 3, '#fff'); svg('M104-62 Q132-54 156-74', null, INK, 5); [114, 127, 140].forEach((x, i) => poly([x - 6, -60 - i * 2, x + 6, -61 - i * 3, x + 1, -49 - i * 3], '#fff', INK, 3)); [64, 76, 88].forEach(x => svg(`M${x}-96 Q${x - 7}-82 ${x}-68`, null, INK, 4));
+        if (com) { braco(p, -14, -152, 46, -142); perna('M-20-118 L18-106 L20-72'); el(30, -66, 22, 11, '#fff', INK, 5); } }); }
+    if (k === 'dragao') { const b = Math.sin(t * 5) * 6, asa = Math.sin(t * 8) * .4;
+      at(0, b - 22, 1, 0, () => { const as = (x, y, s) => at(x, y, s, asa, () => svg('M0 0 Q-30-70-96-92 Q-92-60-104-44 Q-78-46-66-22 Q-44-30-30-6Z', '#ffb23e', INK, 6));
+        as(40, -112, .9); [-44, 50].forEach(x => { rr(x - 17, -62, 34, 52, 15, c, INK, 6); el(x + 7, -12, 25, 11, c, INK, 5); });
+        svg('M-70-116 Q-140-124-176-74 L-196-86 L-188-44 L-150-52 L-164-62 Q-120-70-66-54Z', c, INK, 6);
+        if (com) { busto(p, -14, -208); cabV(p, -12, -244, .7, t); } bau(-122, -196, a);
+        svg('M-96-90 Q-88-134-20-132 Q34-132 58-150 Q70-206 112-210 Q172-208 172-176 Q170-148 124-150 Q112-58 40-42 Q-84-32-96-90Z', c, INK, 6); svg('M-50-46 Q40-40 78-84 Q98-112 104-146 Q118-140 122-134 Q106-58 40-44 Q-20-38-50-46Z', '#ffd9a0');
+        svg('M86-204 Q74-236 48-242 Q56-212 70-190Z', '#ffe6a8', INK, 5); svg('M110-210 Q104-240 82-252 Q84-224 92-206Z', '#ffe6a8', INK, 5); ci(124, -184, 8, INK); ci(127, -187, 3, '#fff'); ci(162, -184, 3.5, INK); svg('M130-162 Q150-158 164-170', null, INK, 5);
+        if (com) { braco(p, -14, -168, 44, -156); perna('M-20-128 L18-116 L20-80'); el(30, -74, 22, 11, '#fff', INK, 5); } as(-4, -96, 1); }); }
     if (k === 'trator') {
       bau(-164, -176, a);
       if (com) { busto(p, -26, -196); cabV(p, -24, -232, .72, t); }
@@ -131,7 +168,7 @@ const ABAS = [
   { fala: 'Cria o seu personagem!', leg: 'CRIA O SEU PERSONAGEM!', linhas: ['avatar', 'eu'] },
   { fala: 'Escolhe o rosto e o cabelo!', leg: 'ESCOLHE O ROSTO!', linhas: ['pele', 'cab', 'cabelo', 'oculos'] },
   { fala: 'Agora escolhe a roupa!', leg: 'ESCOLHE A ROUPA!', linhas: ['roupaTipo', 'roupa', 'chapeu'] },
-  { fala: 'Agora escolhe o veículo!', leg: 'ESCOLHE O VEÍCULO!', linhas: ['vTipo', 'vCor', 'adesivo'] },
+  { fala: 'Quem vai levar a pizza?', leg: 'QUEM VAI LEVAR A PIZZA?', linhas: ['bichos', 'maquinas', 'vCor', 'adesivo'] },
 ];
 const COR = { pele: 1, pelo: 1, cabelo: 1, roupa: 1, vCor: 1 };
 CENAS.criar = {
@@ -142,10 +179,10 @@ CENAS.criar = {
   celulas() {
     const r = [], f = this.f; let y = 205;
     let ls = ABAS[this.aba].linhas; if (this.aba === 1 && f.avatar !== 'crianca') ls = ['pelo', 'oculos'];
-    const alto = { avatar: 150, eu: 0, cab: 98, oculos: 88, roupaTipo: 150, chapeu: 130, vTipo: 140, adesivo: 116 };
+    const alto = { avatar: 150, eu: 0, cab: 98, oculos: 88, roupaTipo: 150, chapeu: 130, bichos: 138, maquinas: 92, vCor: 78, adesivo: 84 };
     ls.forEach(k => {
       if (k === 'eu') { ['menino', 'menina'].forEach((v, j) => r.push({ k: 'genero', v, x: 600 + j * 165, y: 460, w: 150, h: 160 })); ['pequeno', 'grande'].forEach((v, j) => r.push({ k: 'tam', v, x: 965 + j * 165, y: 460, w: 150, h: 160 })); r.push({ k: 'nome', x: 725, y: 645, w: 400, h: 86 }); return; }
-      const o = OPC[k], h = alto[k] || 88, n = o.length, l = Math.min(740 / n, 130), x0 = 880 - l * (n - 1) / 2;
+      const an = k === 'bichos', o = an ? MONTARIAS : k === 'maquinas' ? OPC.vTipo.slice(4) : OPC[k], h = alto[k] || 88, n = o.length, l = an ? 184 : Math.min((k === 'adesivo' ? 520 : 740) / n, 130), x0 = (k === 'adesivo' ? 772 : 880) - l * (n - 1) / 2; if (an || k === 'maquinas') k = 'vTipo';
       o.forEach((v, j) => r.push({ k, v, x: x0 + j * l, y: y + h / 2, w: l - 10, h: h - 10 })); y += h + 6;
     });
     return r;
@@ -164,7 +201,7 @@ CENAS.criar = {
       if (COR[k]) { ci(x, y, Math.min(w, h) / 2 - 1, v, on ? '#ee4b3a' : INK, on ? 9 : 4); if (on) svg(`M${x - 14} ${y + 1} L${x - 3} ${y + 13} L${x + 16} ${y - 12}`, null, '#fff', 8); return; }
       rr(x - w / 2, y - h / 2, w, h, 18, on ? '#fff3b8' : '#f3f6fa', on ? '#ee4b3a' : INK, on ? 8 : 4);
       const m = { ...p, chapeu: 'nenhum', oculos: 'nenhum' };
-      if (k === 'avatar') at(x, y + 10, .6, 0, () => cabeca({ ...m, bicho: v === 'crianca' ? null : v, pele: v === 'crianca' ? this.f.pele : this.f.avatar === v ? this.f.pelo : OPC.pelo[PELO_DE[v]] }, {}, T));
+      if (k === 'avatar') at(x, y + 10, .4, 0, () => cabeca({ ...m, bicho: v === 'crianca' ? null : v, pele: v === 'crianca' ? this.f.pele : this.f.avatar === v ? this.f.pelo : OPC.pelo[PELO_DE[v]] }, {}, T));
       if (k === 'genero' || k === 'tam') { const s = k === 'tam' ? (v === 'pequeno' ? .36 : .56) : .56;
         at(x, y - 14 + (v === 'pequeno' ? 16 : 0), s, 0, () => cabeca(k === 'tam' ? m : { ...m, bicho: null, pele: this.f.pele, cab: v === 'menino' ? 'curto' : 'chiquinha' }, {}, T)); text(v.toUpperCase(), x, y + 58, 25, INK, { max: 136 }); }
       if (k === 'nome') { text(p.nome.toUpperCase(), x - 24, y, 40, INK, { max: 300 }); lapis(x + 160, y, .8); }
@@ -172,8 +209,8 @@ CENAS.criar = {
       if (k === 'oculos') v === 'nenhum' ? nada(x, y) : at(x, y + 3, .85, 0, () => oculos(v));
       if (k === 'roupaTipo') at(x, y + 58, .64, 0, () => { costas({ ...p, roupaTipo: v }); tronco({ ...p, roupaTipo: v }); });
       if (k === 'chapeu') v === 'nenhum' ? nada(x, y) : at(x - (v === 'laco' ? 22 : v === 'bone' ? 12 : 0), y + (v === 'flor' ? 36 : v === 'laco' ? 44 : 52), .66, 0, () => chapeu(v));
-      if (k === 'vTipo') veiculo(x + (v === 'foguete' ? 4 : 1), y + 36, v === 'caminhao' || v === 'foguete' ? .29 : .33, { ...p, vTipo: v }, 0, 0, false);
-      if (k === 'adesivo') v === 'nenhum' ? nada(x, y) : adesivo(v, x, y, 1.35);
+      if (k === 'vTipo') veiculo(x + (v === 'foguete' ? 4 : 1), y + (COR_DE[v] ? 52 : 34), COR_DE[v] ? .44 : v === 'caminhao' || v === 'foguete' ? .265 : .3, { ...p, vTipo: v, vCor: COR_DE[v] && v !== p.vTipo ? COR_DE[v] : p.vCor }, 0, 0, false);
+      if (k === 'adesivo') v === 'nenhum' ? nada(x, y) : adesivo(v, x, y, 1.15);
     });
     at(1070, 640, 1, Math.sin(T * 3) * .12, () => { rr(-40, -40, 80, 80, 18, '#9a6fd0', INK, 6); [[-18, -18], [18, -18], [0, 0], [-18, 18], [18, 18]].forEach(q => ci(q[0], q[1], 7, '#fff')); });
     ci(1190, 640, 50, '#4caf50', INK, 7); svg('M1166 642 L1184 660 L1216 622', null, '#fff', 13);
@@ -181,16 +218,20 @@ CENAS.criar = {
   toque(x, y) {
     const f = this.f;
     if (perto(x, y, 1190, 640, 60)) { salvaPerfis(); som.festa(); festaCores(250, 400, 40); this.pulo = 1.4; trava = 1.5; fala('Ficou demais!', 'FICOU DEMAIS!'); depois(1.5, () => vai('inicio')); return; }
-    if (perto(x, y, 1070, 640, 56)) { ['avatar', 'pele', 'cab', 'cabelo', 'oculos', 'roupaTipo', 'roupa', 'chapeu', 'vTipo', 'vCor', 'adesivo'].forEach(k => f[k] = pick(OPC[k])); if (f.avatar !== 'crianca') f.pelo = pick(OPC.pelo); fala('Que surpresa legal!', 'SURPRESA!'); this.mudou(); return; }
+    if (perto(x, y, 1070, 640, 56)) { ['avatar', 'pele', 'cab', 'cabelo', 'oculos', 'roupaTipo', 'roupa', 'chapeu', 'vTipo', 'vCor', 'adesivo'].forEach(k => f[k] = pick(OPC[k])); if (Math.random() < .6) f.vTipo = pick(MONTARIAS); if (f.avatar !== 'crianca') f.pelo = pick(OPC.pelo); fala('Que surpresa legal!', 'SURPRESA!'); this.mudou(); return; }
     if (y > 92 && y < 198 && x > 495) { const a = clamp(Math.floor((x - 500) / 190), 0, 3); if (a !== this.aba) { this.aba = a; som.pop(); fala(ABAS[a].fala, ABAS[a].leg); } return; }
-    if (x < 480) { this.pulo = .7; som.pop(); if (this.aba === 3) som.buzina(); return; }
+    if (x < 480) { this.pulo = .7; som.pop(); if (this.aba === 3) COR_DE[f.vTipo] ? som.rugido() : som.buzina(); return; }
     const c = this.celulas().find(c => Math.abs(x - c.x) <= c.w / 2 + 5 && Math.abs(y - c.y) <= c.h / 2 + 4); if (!c) return;
     if (c.k === 'nome') { abreNome(this.i); return; }
     if (c.k === 'avatar' && c.v !== 'crianca' && f.avatar !== c.v) f.pelo = OPC.pelo[PELO_DE[c.v]];
+    if (c.k === 'vTipo' && COR_DE[c.v] && f.vTipo !== c.v) f.vCor = COR_DE[c.v];
     if (c.k === 'genero') { f.avatar = 'crianca'; f.cab = c.v === 'menino' ? 'curto' : 'chiquinha'; } // só um ponto de partida: tudo continua livre
     f[c.k] = c.v; this.mudou();
   },
   mudou() { salvaPerfis(); this.pulo = .7; som.plim(); festaCores(250, 380, 10); },
-  dica() { return ocioso > 12 ? { x: 1190, y: 640 } : null; },
+  dica() { return ocioso > 7 ? { x: 1190, y: 640 } : null; },
 };
 function lapis(x, y, s) { at(x, y, s, .75, () => { rr(-10, -34, 20, 50, 2, '#ffc62e', INK, 5); rr(-10, -44, 20, 14, 4, '#ff7fa8', INK, 5); poly([-10, 16, 10, 16, 0, 36], '#fde0c5', INK, 5); }); }
+
+// começa só agora, com todos os desenhos e perfis carregados
+entra('inicio'); requestAnimationFrame(laco);

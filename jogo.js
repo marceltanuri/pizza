@@ -40,6 +40,10 @@ const som = {
   dingdong: () => { nota(784, .6, { vol: .25 }); nota(622, .9, { em: .4, vol: .25 }); },
   fogo: () => chiado(.25, 450, .12),
   bate: () => { nota(300, .3, { ate: 120, tipo: 'triangle', vol: .2 }); },
+  pulo: () => nota(300, .28, { ate: 820, tipo: 'triangle', vol: .2 }),
+  estrela: () => { nota(988, .1, { vol: .12 }); nota(1319, .22, { em: .07, vol: .12 }); },
+  passo: () => nota(120, .09, { ate: 70, vol: .16 }),
+  rugido: () => { nota(150, .7, { tipo: 'sawtooth', ate: 75, vol: .14 }); chiado(.6, 420, .4); },
   quac: () => { nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08 }); nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08, em: .16 }); },
 };
 // musiquinha de fundo
@@ -56,10 +60,10 @@ function musica(dt) {
 let voz = null;
 function achaVoz() { try { const v = speechSynthesis.getVoices(); voz = v.find(x => /pt[-_]BR/i.test(x.lang)) || v.find(x => /^pt/i.test(x.lang)) || null; } catch (e) {} }
 achaVoz(); try { speechSynthesis.onvoiceschanged = achaVoz; } catch (e) {}
-let legenda = '', legT = 0, vozFonte = null, vozVez = 0;
+let legenda = '', legT = 0, vozFonte = null, vozVez = 0, falando = false;
 const vozPronta = {}; // áudios já decodificados
 const chave = (quem, t) => (quem + ':' + t).toLowerCase();
-function calaVoz() { vozVez++; try { if (vozFonte) vozFonte.stop(); } catch (e) {} vozFonte = null; try { speechSynthesis.cancel(); } catch (e) {} }
+function calaVoz() { vozVez++; falando = false; try { if (vozFonte) vozFonte.stop(); } catch (e) {} vozFonte = null; try { speechSynthesis.cancel(); } catch (e) {} }
 function decodifica(c) {
   if (!vozPronta[c]) {
     const s = atob(VOZES[c]), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
@@ -71,16 +75,17 @@ function decodifica(c) {
 function fala(t, curta, quem = 'n') {
   const partes = [].concat(t); legenda = curta; legT = 0; calaVoz();
   if (mudo) return;
+  falando = true;
   const cs = partes.map(p => chave(quem, p)), vez = vozVez;
   if (AC && window.VOZES && cs.every(c => VOZES[c])) {
     Promise.all(cs.map(decodifica)).then(bs => {
-      const toca = i => { if (vez !== vozVez || i >= bs.length) return; vozFonte = AC.createBufferSource(); vozFonte.buffer = bs[i]; vozFonte.connect(saida); vozFonte.onended = () => toca(i + 1); vozFonte.start(); };
+      const toca = i => { if (vez !== vozVez) return; if (i >= bs.length) { falando = false; return; } vozFonte = AC.createBufferSource(); vozFonte.buffer = bs[i]; vozFonte.connect(saida); vozFonte.onended = () => toca(i + 1); vozFonte.start(); };
       toca(0);
     }).catch(() => { if (vez === vozVez) falaAparelho(partes.join(' ')); });
   } else falaAparelho(partes.join(' '));
 }
 function falaAparelho(t) { // reserva: voz do próprio aparelho
-  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; if (voz) u.voice = voz; u.rate = .95; u.pitch = 1.1; speechSynthesis.speak(u); } catch (e) {}
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; if (voz) u.voice = voz; u.rate = .95; u.pitch = 1.1; const vez = vozVez; u.onend = u.onerror = () => { if (vez === vozVez) falando = false; }; speechSynthesis.speak(u); } catch (e) { falando = false; }
 }
 // usa a fala com o nome da criança se ela existir; senão, a fala sem nome
 const comNome = (antes, nome, depois) => { const t = `${antes}, ${nome}! ${depois}`; return window.VOZES && VOZES[chave('n', t)] ? t : `${antes}! ${depois}`; };
@@ -153,7 +158,6 @@ function cortes(n) { for (let i = 0; i < n; i++) { const a = i * TAU / 6; line(M
 // ---------- Interface comum ----------
 const ponteiro = { x: 0, y: 0, baixo: false, id: null };
 let segura = 0; // segurar a casinha para sair
-function botaoSeta(x, y) { const s = 1 + Math.sin(T * 5) * .06; at(x, y, s, 0, () => { ci(0, 5, 66, '#2c7a31'); ci(0, 0, 66, '#4caf50', INK, 7); svg('M-28-12 L4-12 L4-34 L38 0 L4 34 L4 12 L-28 12Z', '#fff', INK, 5); }); }
 function nome(t, y, s) { text(t, 640, y, s, '#fff', { stroke: INK, lw: 16 }); }
 function balao(x, y, w, h, bx, by) { poly([x + w * .1, y + h - 50, bx, by, x + w * .1, y + h - 110], '#fff', INK, 7); rr(x, y, w, h, 36, '#fff', INK, 7); poly([x + w * .1 + 2, y + h - 54, bx + 12, by - 2, x + w * .1 + 2, y + h - 106], '#fff'); }
 function bancada(topo = '#f4c98b') { rr(-M, 470, W + 2 * M, H + M, 0, '#c98a50'); rr(-M, 470, W + 2 * M, 34, 0, topo, INK, 5); }
@@ -202,7 +206,7 @@ let _capa; function capa() { if (!_capa) { const a = J.pedido, b = J.pizza; J.pe
 // ===== TELEFONE =====
 CENAS.telefone = {
   entra() { this.atendeu = false; this.r = 0; this.f = { x: 640, y: 270, r: 0 }; fala('O telefone está tocando! Atende!', 'TRIIIM! ATENDE O TELEFONE!'); },
-  passo(dt) { if (!this.atendeu) { this.r -= dt; if (this.r < 0) { this.r = 2.1; som.toca(); } } },
+  passo(dt) { if (!this.atendeu) { this.r -= dt; if (this.r < 0) { this.r = 2.1; som.toca(); } } else { this.tp += dt; this.quieto = falando ? 0 : this.quieto + dt; if (this.tp > (mudo ? 5 : 3) && (this.quieto > 1.2 || this.tp > 16)) { this.tp = -99; som.plim(); vai('mercado'); } } },
   desenha() {
     parede('#ffeccc', '#ffe5bb');
     rr(70, 110, 250, 200, 14, '#aee3ff', INK, 7); nuvem(180, 210, .7); line(195, 110, 195, 310, INK, 6);
@@ -221,16 +225,13 @@ CENAS.telefone = {
       text(p.cob.map(k => ING[k].nome.toUpperCase()).join(' + '), 780, 312, 34, INK, { max: 460 });
       p.dest === 'casa' ? casa(880, 462, .32, '#ffe08a') : shopping(880, 462, .27); svg('M715 408 L770 408 M752 388 L774 408 L752 428', null, '#ee4b3a', 9); at(640, 410, .19, 0, () => g.drawImage(capa(), -PR, -PR, 520, 520));
       gente(p.cli, 1130, 700, 1, { t: T, bracos: .6, boca: Math.sin(T * 12) > 0 && legT < 5 ? 'aberta' : 'riso' });
-      if (this.pode) botaoSeta(780, 590);
     }
   },
   pede() { const p = J.pedido; fala([GENTE[p.cli].fala, ...p.cob.map((k, i) => i ? `com ${ING[k].nome}, por favor!` : 'Eu quero uma pizza de ' + ING[k].nome), p.dest === 'casa' ? 'Traz a pizza na minha casa!' : 'Eu estou no shopping!'], GENTE[p.cli].nome.toUpperCase() + ' QUER PIZZA!', p.cli); },
   toque(x, y) {
-    if (!this.atendeu) { if (perto(x, y, 700, 350, 260)) { this.atendeu = true; som.plim(); this.pede(); depois(1.5, () => this.pode = true); } return; }
-    if (this.pode && perto(x, y, 780, 590, 95)) { som.plim(); vai('mercado'); }
-    else if (x > 520 && y > 90) { som.pop(); this.pede(); }
+    if (!this.atendeu) { if (perto(x, y, 700, 350, 260)) { this.atendeu = true; som.plim(); this.tp = this.quieto = 0; this.pede(); } return; }
   },
-  dica() { return this.atendeu ? (this.pode ? { x: 780, y: 590 } : null) : { x: 700, y: 350 }; },
+  dica() { return this.atendeu ? null : { x: 700, y: 350 }; },
 };
 
 // ===== MERCADO =====
@@ -239,7 +240,7 @@ CENAS.mercado = {
     this.lista = (J.facil ? ['molho', 'queijo'] : ['farinha', 'molho', 'queijo']).concat(J.pedido.cob);
     const all = ['farinha', 'molho', 'queijo', 'leite'].concat(COBERTURAS).sort(() => Math.random() - .5);
     this.itens = all.map((k, i) => ({ k, x: 150 + (i % 4) * 190, y: 205 + Math.floor(i / 4) * 178, s: 1.15, w: 0, i }));
-    this.fase = 'pegar'; this.saco = []; fala('Vamos ao mercado comprar os ingredientes! Pega tudo da lista.', 'PEGA O QUE ESTÁ NA LISTA!');
+    this.fase = 'pegar'; this.saco = []; fala('Vamos ao mercado! Coloca no carrinho tudo da lista.', 'COLOCA NO CARRINHO!');
   },
   passo(dt) { this.itens.forEach(i => i.w = Math.max(0, i.w - dt)); },
   desenha() {
@@ -253,10 +254,10 @@ CENAS.mercado = {
       const noCarro = this.itens.filter(i => i.pego && i.chegou); noCarro.forEach((i, n) => ing(i.k, 1010 + (n % 4) * 52, 525 - Math.floor(n / 4) * 46, .8, n * .3 - .4));
       carrinho(1060, 610, 1.05);
       this.itens.forEach(i => { if (!i.chegou && !i.pego) { const alvo = this.lista.includes(i.k); if (J.facil && alvo) { g.globalAlpha = .5 + Math.sin(T * 5) * .25; ci(i.x, i.y, 74, '#fff3a8'); g.globalAlpha = 1; } ing(i.k, i.x + Math.sin(i.w * 45) * 10 * (i.w > 0), i.y, i.s); } });
-      this.itens.forEach(i => { if (i.pego && !i.chegou) ing(i.k, i.x, i.y, i.s); });
+      this.itens.forEach(i => { if ((i.pego && !i.chegou) || i.mao) ing(i.k, i.x, i.y, i.s); });
     } else {
       // caixa
-      gente('robo', 700, 520, 1.05, { t: T }); 
+      gente('leao', 700, 520, 1.05, { t: T }); 
       rr(-M, 440, W + 2 * M, H + M, 0, '#7fbf9f'); rr(-M, 440, W + 2 * M, 120, 0, '#55525e', INK, 6);
       for (let i = -8; i < 24; i++) line(i * 90 + (T * 30 % 90), 446, i * 90 - 20 + (T * 30 % 90), 554, '#6d6a78', 5);
       rr(560, 430, 190, 140, 10, '#d9dde3', INK, 6); rr(580, 450, 150, 100, 6, '#33303c', INK, 4); line(592, 500, 718, 500, Math.sin(T * 8) > 0 ? '#ff4d4d' : '#a33', 8);
@@ -268,57 +269,68 @@ CENAS.mercado = {
     }
   },
   toque(x, y) {
+    this.ix = x; this.iy = y;
+    if (this.fase === 'pegar') { const i = this.itens.find(i => !i.pego && !i.volta && Math.abs(x - i.x) < 92 && Math.abs(y - i.y) < 86); if (!i) return; i.cx = i.x; i.cy = i.y; i.mao = true; i.s = 1.45; this.mao = i; som.pop(); }
+    else if (this.pagar) { if (!this.pago && dist(x, y, this.cartao.x, this.cartao.y) < 150) { this.mao = this.cartao; som.pop(); } }
+    else { const i = this.fila.find(i => !i.vai && Math.abs(x - i.x) < 58 && Math.abs(y - i.y) < 80); if (i) { this.mao = i; som.pop(); } }
+  },
+  arrasta(x, y) { const i = this.mao; if (!i) return; i.x = x; i.y = y - 20; if (this.fase === 'caixa' && perto(x, y, this.pagar ? 835 : 655, this.pagar ? 600 : 500, 95)) this.solta(x, y); },
+  solta() {
+    const i = this.mao; if (!i) return; this.mao = null;
     if (this.fase === 'pegar') {
-      const i = this.itens.find(i => !i.pego && Math.abs(x - i.x) < 92 && Math.abs(y - i.y) < 86); if (!i) return;
-      if (!this.lista.includes(i.k)) { i.w = .5; som.nao(); fala(Mai(ING[i.k].nome) + ' não está na lista!', 'ESSE NÃO ESTÁ NA LISTA'); return; }
-      i.pego = true; som.pop(); fala(`Peguei ${['farinha', 'calabresa', 'azeitona'].includes(i.k) ? 'a' : 'o'} ${ING[i.k].nome}!`, ING[i.k].nome.toUpperCase());
-      anima(i, { x: 1070, y: 530, s: .8 }, .6, () => { i.chegou = true; som.plim(); faisca(1070, 520, 10, CORES); if (this.lista.every(k => this.itens.find(q => q.k === k).chegou)) depois(.9, () => this.caixa()); }, suave, 160);
-    } else if (this.pagar) { if (!this.pago && dist(x, y, this.cartao.x, this.cartao.y) < 140) { this.pago = true; anima(this.cartao, { x: 835, y: 560 }, .5, () => { som.plim(); festaCores(835, 560); fala('Pago! Agora vamos cozinhar!', 'OBA! VAMOS COZINHAR!'); depois(1.9, () => vai('cozinha')); }); } }
-    else { const i = this.fila.find(i => !i.foi && !i.vai); if (i && x < 760 && y > 330) { i.vai = true; trava = .3;
-      anima(i, { x: 655, y: 470 }, .35, () => { som.bip(); faisca(655, 470, 8, ['#ff6b6b', '#fff']); anima(i, { x: 1070, y: 370 }, .45, () => { i.foi = true; this.saco.push(i.k); som.pop(); this.fila.filter(q => !q.foi && !q.vai).forEach(q => anima(q, { x: q.x + 105 }, .25));
-        if (this.saco.length === this.lista.length) { this.pagar = true; this.cartao = { x: 420, y: 630 }; fala('Agora paga com o cartão!', 'PAGA COM O CARTÃO!'); } }, suave, 170); }); } }
+      i.mao = false;
+      if (!this.lista.includes(i.k)) { i.volta = true; som.nao(); fala(Mai(ING[i.k].nome) + ' não está na lista!', 'ESSE NÃO ESTÁ NA LISTA'); anima(i, { x: i.cx, y: i.cy, s: 1.15 }, .35, () => { i.volta = false; i.w = .5; }); return; }
+      i.pego = true; fala(`Peguei ${['farinha', 'calabresa', 'azeitona'].includes(i.k) ? 'a' : 'o'} ${ING[i.k].nome}!`, ING[i.k].nome.toUpperCase());
+      const longe = i.x < 860; anima(i, { x: 1070, y: 530, s: .8 }, longe ? .55 : .25, () => { i.chegou = true; som.plim(); faisca(1070, 520, 10, CORES); if (this.lista.every(k => this.itens.find(q => q.k === k).chegou)) depois(.9, () => this.caixa()); }, suave, longe ? 160 : 0);
+    } else if (this.pagar) { this.pago = true; anima(this.cartao, { x: 835, y: 560 }, .35, () => { som.plim(); festaCores(835, 560); fala('Pago! Agora vamos cozinhar!', 'OBA! VAMOS COZINHAR!'); depois(1.9, () => vai('cozinha')); }); }
+    else { i.vai = true; this.fila.filter(q => !q.vai).forEach((q, n) => anima(q, { x: 480 - n * 105 }, .25));
+      anima(i, { x: 655, y: 470 }, .3, () => { som.bip(); faisca(655, 470, 8, ['#ff6b6b', '#fff']); anima(i, { x: 1070, y: 370 }, .45, () => { i.foi = true; this.saco.push(i.k); som.pop();
+        if (this.saco.length === this.lista.length) { this.pagar = true; this.cartao = { x: 420, y: 630 }; fala('Agora paga com o cartão!', 'PAGA COM O CARTÃO!'); } }, suave, 170); }); }
   },
   caixa() { this.fase = 'caixa'; const n = this.lista.length; this.fila = this.lista.map((k, i) => ({ k, x: 480 - i * 105, y: 475 })); fala('Passa tudo no caixa! Bip, bip!', 'PASSA NO CAIXA! BIP!'); },
   dica() {
-    if (this.fase === 'pegar') { const i = this.itens.find(i => !i.pego && this.lista.includes(i.k)); return i && { x: i.x, y: i.y }; }
-    if (this.pagar) return this.pago ? null : this.cartao; const i = this.fila.find(i => !i.foi && !i.vai); return i && { x: i.x, y: i.y };
+    if (this.fase === 'pegar') { const i = this.itens.find(i => !i.pego && this.lista.includes(i.k)); return i && !this.mao ? { x: i.x, y: i.y, x2: 1070, y2: 540 } : null; }
+    if (this.pagar) return this.pago || this.mao ? null : { x: this.cartao.x, y: this.cartao.y, x2: 835, y2: 600 }; const i = !this.mao && this.fila.find(i => !i.vai); return i ? { x: i.x, y: i.y, x2: 655, y2: 500 } : null;
   },
 };
 
 // ===== COZINHA =====
-const PX = 640, PY = 390;
+// Regra de usabilidade: tudo é objeto que se pega. Arrastar usa o objeto; só tocar faz o objeto ir sozinho.
+const PX = 640, PY = 390, CASA = { x: 185, y: 410 }; // CASA: onde a concha, o queijo e o pote ficam
 CENAS.cozinha = {
-  entra() { J.pizza = novaPizza(); this.et = 'massa'; this.n = 0; this.arr = 0; this.cel = new Set(); this.p = { x: PX, y: PY, s: 1 }; this.rolo = { x: 980, y: 400 }; this.sel = J.pedido.cob[0]; fala('Amassa a massa! Aperta, aperta!', 'AMASSA A MASSA!'); },
+  entra() { J.pizza = novaPizza(); this.et = 'massa'; this.n = 0; this.ac = 0; this.cel = new Set(); this.p = { x: PX, y: PY, s: 1 }; this.fer = { x: 1040, y: 400 }; this.pote = []; this.voa = []; this.arr = null; fala('Pega o rolo e passa na massa!', 'PASSA O ROLO NA MASSA!'); },
   passo(dt) {
     if (this.et === 'assando') { this.tempo += dt; J.pizza.assada = Math.min(.99, this.tempo / 5); this.fg = (this.fg || 0) - dt; if (this.fg < 0) { this.fg = .3; som.fogo(); }
       if (this.tempo > 5) { this.et = 'tirar'; J.pizza.assada = 1; J.pizza.img = null; som.dingdong(); fala('Ficou pronta! Tira a pizza do forno!', 'PRONTA! TIRA DO FORNO!'); } }
     if (this.et === 'tirar') { this.fu = (this.fu || 0) - dt; if (this.fu < 0) { this.fu = .15; faisca(640 + rnd(-120, 120), 230, 1, ['rgba(255,255,255,.7)'], { g: -120, v: 60, r: 24, vida: 1.4 }); } }
   },
+  casaFer() { return this.et === 'massa' ? { x: 1040, y: 400 } : CASA; },
+  brilho(x, y, r) { const k = .5 + Math.sin(T * 5) * .5; g.globalAlpha = .35 + k * .3; ci(x, y, r + k * 14, '#fff6c0'); g.globalAlpha = 1; },
   desenha() {
     parede('#cfeaf5', '#c2e4f2'); const et = this.et;
     rr(-M, 96, W + 2 * M, 14, 0, '#dda15e', INK, 4);
     if (['forno', 'assando', 'tirar'].includes(et)) return this.forno();
     rr(-M, 150, W + 2 * M, H + M, 0, '#eebf83', INK, 6); g.strokeStyle = '#e3ae6c'; g.lineWidth = 5; for (let y = 210; y < 1500; y += 90) { g.beginPath(); g.moveTo(-M, y); g.lineTo(W + M, y); g.stroke(); }
-    if (et !== 'caixa') { ci(this.p.x, this.p.y + 8, 268 * this.p.s, 'rgba(80,40,20,.18)'); ci(this.p.x, this.p.y, 264 * this.p.s, '#d49a5c', INK, 6); }
-    if (et === 'caixa') { const k = this.cx; caixa(PX, 440, 1.7, k.ab); if (k.ab > .02 && k.dentro < 1) pizza(PX, k.py, k.ps); else if (k.ab > .02) at(PX, 455, [.85, .33], 0, () => { g.drawImage(imgPizza(), -PR, -PR, 520, 520); }); if (this.fechou) botaoSeta(1130, 600); return; }
+    if (et === 'caixa') { const k = this.cx; caixa(PX, 440, 1.7, k.ab); if (k.ab > .02 && k.dentro < 1) pizza(PX, k.py, k.ps); else if (k.ab > .02) at(PX, 455, [.85, .33], 0, () => { g.drawImage(imgPizza(), -PR, -PR, 520, 520); }); return; }
+    ci(this.p.x, this.p.y + 8, 268, 'rgba(80,40,20,.18)'); ci(this.p.x, this.p.y, 264, '#d49a5c', INK, 6);
+    const f = this.fer, solto = !this.usa;
     if (et === 'massa') {
       const q = this.sq || 0; at(PX, PY, [1 + q, 1 - q], 0, () => { ci(0, 0, J.pizza.raio, '#f6dcae', INK, 6); el(-J.pizza.raio * .35, -J.pizza.raio * .4, J.pizza.raio * .2, J.pizza.raio * .12, '#fff3d9', null, 0, -.5); });
-      ing('farinha', 170, 300, 2); at(this.rolo.x, this.rolo.y, 1, .9, () => { rr(-140, -12, 280, 24, 12, '#b9793f', INK, 5); rr(-95, -30, 190, 60, 22, '#e2ad70', INK, 6); }); return;
+      if (solto) this.brilho(f.x, f.y, 120);
+      at(f.x, f.y, 1.25, .9, () => { rr(-150, -13, 300, 26, 13, '#b9793f', INK, 5); rr(-95, -32, 190, 64, 24, '#e2ad70', INK, 6); }); return;
     }
     pizza(this.p.x, this.p.y, this.p.s);
-    const pt = ponteiro;
-    if (et === 'molho') { at(170, 420, 1, 0, () => { el(0, 0, 118, 84, '#fff', INK, 7); el(0, -8, 94, 60, '#d8372a', INK, 5); });
-      const x = pt.baixo ? pt.x : 215, y = pt.baixo ? pt.y : 380; line(x + 6, y - 14, x + 88, y - 160, INK, 20); line(x + 6, y - 14, x + 88, y - 160, '#b8bec8', 11); el(x, y, 42, 30, '#d8372a', INK, 7); }
-    if (et === 'queijo') { at(170, 420, 1, 0, () => { el(0, 0, 118, 84, '#fff', INK, 7); el(0, -14, 96, 62, '#ffe28a', INK, 5); }); ing('queijo', 170, 235, 1.5); if (pt.baixo) at(pt.x, pt.y - 40, 1, 0, () => { ing('queijo', 0, 0, 1); }); }
+    if (et === 'molho') { if (solto) this.brilho(CASA.x, CASA.y, 135); el(CASA.x, CASA.y + 20, 138, 98, '#fff', INK, 7); el(CASA.x, CASA.y + 10, 112, 72, '#d8372a', INK, 5);
+      at(f.x, f.y, 1.3, 0, () => { line(6, -14, 88, -150, INK, 20); line(6, -14, 88, -150, '#b8bec8', 11); el(0, 0, 44, 32, '#b8bec8', INK, 7); el(0, -3, 32, 21, '#d8372a'); }); }
+    if (et === 'queijo') { if (solto) this.brilho(CASA.x, CASA.y, 135); el(CASA.x, CASA.y + 62, 142, 46, '#fff', INK, 7); ing('queijo', f.x, f.y, 2.5, solto ? 0 : Math.sin(T * 26) * .09); }
     if (et === 'cob') {
-      J.pedido.cob.forEach((k, i) => { const y = J.pedido.cob.length > 1 ? 270 + i * 230 : 390, on = this.sel === k; el(170, y, 124, 92, on ? '#fff3a8' : '#fff', on ? '#ee4b3a' : INK, on ? 10 : 7);
-        for (let j = 0; j < 5; j++) pedaco(k, 170 + [-45, 45, 0, -30, 34][j], y + [-12, -12, -28, 28, 28][j], 1.1, j); });
-      if (this.arr && pt.baixo) pedaco(this.arr, pt.x, pt.y, 1.35); if (this.ok()) botaoSeta(1130, 600);
-      J.pedido.cob.forEach((k, i) => { const n = this.conta(k); for (let j = 0; j < 3; j++) { const x = 1050 + j * 72, y = 250 + i * 90; g.globalAlpha = j < n ? 1 : .25; pedaco(k, x, y, 1); g.globalAlpha = 1; } });
-    }
+      this.vagas.forEach(v => { if (v.ok) return; g.globalAlpha = .4 + Math.sin(T * 5) * .15; pedaco(this.k, PX + v.x, PY + v.y, 1.1); g.globalAlpha = .95; g.setLineDash([9, 9]); ci(PX + v.x, PY + v.y, 40, null, '#fff', 5); g.setLineDash([]); g.globalAlpha = 1; });
+      const x = this.potx; if (solto && this.pote.length) this.brilho(x, CASA.y, 135); el(x, CASA.y, 146, 128, '#fff', INK, 7); el(x, CASA.y + 4, 122, 104, '#e9f2fa', '#c3d6e6', 4);
+      this.pote.forEach(q => pedaco(this.k, x + q.x, CASA.y + q.y, 1.5, q.r)); }
+    this.voa.forEach(q => pedaco(q.k, q.x, q.y, q.s, q.r)); if (this.arr) pedaco(this.k, this.arr.x, this.arr.y, 1.9, this.arr.r);
     if (et === 'cortar') { const c = this.ct; const a = J.pizza.cortes * TAU / 6;
       if (J.pizza.cortes < 3) { g.setLineDash([16, 16]); line(PX - Math.cos(a) * 250, PY - Math.sin(a) * 250, PX + Math.cos(a) * 250, PY + Math.sin(a) * 250, '#fff', 8); g.setLineDash([]); }
-      const x = c.on ? PX + Math.cos(a) * 250 * c.k : 1090, y = c.on ? PY + Math.sin(a) * 250 * c.k : 400; line(x, y - 10, x + 74, y - 140, INK, 32); line(x + 28, y - 60, x + 74, y - 140, '#ee4b3a', 20); ci(x, y, 46, '#e8edf2', INK, 6); ci(x, y, 10, INK); }
+      const x = c.on ? PX + Math.cos(a) * 250 * c.k : 1070, y = c.on ? PY + Math.sin(a) * 250 * c.k : 420; if (!c.on && J.pizza.cortes < 3) this.brilho(1100, 370, 105); at(x, y, 1.25, 0, () => { line(0, -10, 74, -140, INK, 32); line(28, -60, 74, -140, '#ee4b3a', 20); ci(0, 0, 46, '#e8edf2', INK, 6); ci(0, 0, 10, INK); }); }
   },
   forno() {
     const as = this.et !== 'forno', F = Math.sin(T * 14);
@@ -334,98 +346,152 @@ CENAS.cozinha = {
     if (this.et === 'assando') { ci(1100, 300, 92, '#fff', INK, 8); g.beginPath(); g.moveTo(1100, 300); g.arc(1100, 300, 76, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.tempo / 5)); g.closePath(); paint('#ff8b2e'); ci(1100, 300, 10, INK); }
     gente(J.quem, 150, 690, 1.1, { t: T, bracos: this.et === 'tirar' ? 1 : .1, boca: this.et === 'tirar' ? 'aberta' : 'riso' });
   },
-  conta(k) { return J.pizza.cob.filter(c => c.k === k).length; },
-  ok() { return J.pedido.cob.every(k => this.conta(k) >= 3); },
-  muda(et, f, c) { this.et = 'espera'; som.plim(); festaCores(PX, PY, 30); depois(1, () => { this.et = et; this.cel.clear(); this.n = 0; fala(f, c); }); },
-  amassa(x, y) { const p = J.pizza, tot = J.facil ? 5 : 8; this.n++; som.massa(); faisca(x, y, 8, ['#fff', '#fff6e3'], { g: 200, v: 200 }); this.sq = .12; anima(this, { sq: 0 }, .35, null, mola); this.rolo.x = 980; anima(p, { raio: 90 + 150 * Math.min(1, this.n / tot) }, .25);
-    if (this.n >= tot) { this.et = 'espera'; depois(.3, () => { p.raio = RAIO; this.muda('molho', 'Agora espalha o molho de tomate!', 'ESPALHA O MOLHO!'); }); } },
+  muda(et, f, c) { this.et = 'espera'; som.plim(); festaCores(PX, PY, 30); depois(1, () => { this.et = et; this.usa = false; this.cel.clear(); this.n = 0; Object.assign(this.fer, this.casaFer()); fala(f, c); }); },
+  amassa(x, y) { const p = J.pizza, tot = J.facil ? 5 : 7; if (this.et !== 'massa') return; this.n++; som.massa(); faisca(x, y, 8, ['#fff', '#fff6e3'], { g: 200, v: 200 }); this.sq = .12; anima(this, { sq: 0 }, .35, null, mola); anima(p, { raio: 90 + 150 * Math.min(1, this.n / tot) }, .25);
+    if (this.n >= tot) { this.et = 'espera'; depois(.3, () => { p.raio = RAIO; this.muda('molho', 'Pega a concha e espalha o molho!', 'ESPALHA O MOLHO!'); }); } },
   passa(x, y, toque) {
     const dx = x - PX, dy = y - PY, d = Math.hypot(dx, dy); if (d > REC + 25) return;
-    if (this.et === 'molho') { const r = J.facil ? 82 : 58; poeMolho(dx, dy, r); if (toque || Math.random() < .2) som.molho(); this.marca(dx, dy, r, .8, () => { poeMolho(0, 0, REC + 6); this.muda('queijo', 'Agora joga o queijo!', 'JOGA O QUEIJO!'); }); }
-    if (this.et === 'queijo') { const q = toque ? 14 : 4, r = J.facil ? 80 : 58; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .8, () => { for (let i = 0; i < 40; i++) poeQueijo(...noDisco(REC - 10)); const c = J.pedido.cob; this.muda('cob', 'Agora coloca ' + ING[c[0]].nome + '!', 'COLOCA ' + c.map(k => ING[k].nome.toUpperCase()).join(' E ') + '!'); }); }
+    if (this.et === 'molho') { const r = J.facil ? 82 : 66; poeMolho(dx, dy, r); if (toque || Math.random() < .2) som.molho(); this.marca(dx, dy, r, .75, () => { poeMolho(0, 0, REC + 6); this.muda('queijo', 'Pega o queijo e joga na pizza!', 'JOGA O QUEIJO!'); }); }
+    if (this.et === 'queijo') { const q = toque ? 14 : 5, r = J.facil ? 82 : 66; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .75, () => { for (let i = 0; i < 60; i++) poeQueijo(...noDisco(REC - 10)); this.iCob = 0; this.et = 'espera'; som.plim(); festaCores(PX, PY, 30); depois(1, () => this.novoPote()); }); }
   },
   marca(dx, dy, r, alvo, fim) { let tot = 0; for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) { if (Math.hypot(x, y) > REC - 15) continue; tot++; if (dist(x, y, dx, dy) < r) this.cel.add(x + '|' + y); } if (this.cel.size >= tot * alvo) fim(); },
-  faltando() { for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) if (Math.hypot(x, y) <= REC - 15 && !this.cel.has(x + '|' + y)) return { x: PX + x, y: PY + y }; return null; },
-  poe(x, y, k) { let dx = x - PX, dy = y - PY, d = Math.hypot(dx, dy); if (d > 262 || J.pizza.cob.length >= 45) return false; if (d > 172) { dx *= 172 / d; dy *= 172 / d; } const c = { k, x: dx, y: dy, r: rnd(0, 6), s: 1.8 }; J.pizza.cob.push(c); anima(c, { s: 1 }, .25); som.pop(); return true; },
+  faltando() { let m = null, md = -1; for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) if (Math.hypot(x, y) <= REC - 15 && !this.cel.has(x + '|' + y)) { const d = Math.min(...[...this.cel].map(c => { const [a, b] = c.split('|'); return dist(x, y, a, b); }), 300 - Math.hypot(x, y)); if (d > md) { md = d; m = { x: PX + x, y: PY + y }; } } return m || { x: PX, y: PY }; },
+  // só tocou no objeto: ele vai sozinho, usa um pouco e volta
+  sozinho() {
+    if (this.indoSo) return; this.indoSo = true; const f = this.fer, et = this.et, a = et === 'massa' ? { x: PX, y: PY } : this.faltando();
+    anima(f, { x: a.x, y: a.y }, .25, () => { if (this.et === et) { if (et === 'massa') this.amassa(PX, PY); else for (let i = 0; i < 5 && this.et === et; i++) this.passa(a.x + Math.cos(i * 1.26) * 45 * (i > 0), a.y + Math.sin(i * 1.26) * 45 * (i > 0), true); }
+      const c = this.casaFer(); anima(f, { x: c.x, y: c.y }, .25, () => { this.indoSo = false; }); });
+  },
+  // um pote por vez: quando esvazia, acabou
+  novoPote() {
+    this.et = 'cob'; this.usa = false; this.k = J.pedido.cob[this.iCob]; const n = J.facil ? 3 : 4, j = this.iCob; this.falta = n;
+    this.pote = [...Array(n)].map((_, i) => ({ x: Math.cos(i * TAU / n + .5) * 52, y: Math.sin(i * TAU / n + .5) * 44, r: i }));
+    this.vagas = [...Array(n)].map((_, i) => { const a = i * TAU / n + j * TAU / n / 2 + .3, d = j ? 75 : 140; return { x: Math.cos(a) * d, y: Math.sin(a) * d }; });
+    this.potx = -200; anima(this, { potx: CASA.x }, .4); const e = ING[this.k].nome; fala(`Agora coloca ${e}!`, `COLOCA ${e.toUpperCase()}!`);
+  },
+  lanca(q, x, y) { // pedaço vai até a pizza; fora dela, cai numa vaga
+    let dx = x - PX, dy = y - PY, d = Math.hypot(dx, dy); const livres = this.vagas.filter(v => !v.ok); let v = livres.sort((a, b) => dist(a.x, a.y, dx, dy) - dist(b.x, b.y, dx, dy))[0]; if (v) v.ok = true;
+    if (d > 262) { v = v || { x: 0, y: 0 }; dx = v.x; dy = v.y; } else if (d > 168) { dx *= 168 / d; dy *= 168 / d; }
+    const w = { k: this.k, x: q.x, y: q.y, r: q.r, s: 1.9 }; this.voa.push(w);
+    anima(w, { x: PX + dx, y: PY + dy, s: 1.1 }, d > 262 ? .35 : .15, () => { this.voa.splice(this.voa.indexOf(w), 1); J.pizza.cob.push({ k: w.k, x: dx, y: dy, r: w.r, s: 1 }); som.pop(); faisca(PX + dx, PY + dy, 6, CORES, { tipo: 'estrela', v: 180 });
+      if (--this.falta === 0) { som.plim(); festaCores(PX, PY, 26); this.et = 'espera'; this.iCob++;
+        depois(1, () => { if (this.iCob < J.pedido.cob.length) this.novoPote(); else { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; fala('Coloca a pizza no forno!', 'COLOCA NO FORNO!'); } }); } });
+  },
   toque(x, y) {
-    const et = this.et;
-    if (et === 'massa' && perto(x, y, PX, PY, 290)) { this.ux = x; this.uy = y; this.ac = 0; this.amassa(x, y); }
-    if (et === 'molho' || et === 'queijo') this.passa(x, y, true);
-    if (et === 'cob') { if (this.ok() && perto(x, y, 1130, 600, 90)) { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; som.plim(); fala('Coloca a pizza no forno!', 'COLOCA NO FORNO!'); return; }
-      const c = J.pedido.cob, i = c.findIndex((k, i) => perto(x, y, 170, c.length > 1 ? 270 + i * 230 : 390, 125)); if (i >= 0) { this.sel = this.arr = c[i]; som.pop(); } else { this.arr = 0; if (this.poe(x, y, this.sel) && c.length > 1 && this.conta(this.sel) === 3) { const f = c.find(k => this.conta(k) < 3); if (f) { this.sel = f; fala('Agora coloca ' + ING[f].nome + '!', 'AGORA ' + ING[f].nome.toUpperCase() + '!'); } } } }
+    const et = this.et; this.ix = x; this.iy = y; this.mexeu = false;
+    if (et === 'massa' || et === 'molho' || et === 'queijo') {
+      if (this.indoSo) return; const c = this.casaFer(), noObj = perto(x, y, c.x, c.y, 190) || (et === 'molho' && perto(x, y, c.x + 80, c.y - 130, 110)), naPizza = perto(x, y, PX, PY, 290); if (!noObj && !naPizza) return;
+      this.usa = true; this.noObj = noObj && !naPizza; if (this.noObj) som.pop(); else { this.fer.x = x; this.fer.y = y; if (et === 'massa') this.amassa(x, y); else this.passa(x, y, true); } this.ux = x; this.uy = y; this.ac = 0;
+    }
+    if (et === 'cob' && this.pote.length) {
+      if (perto(x, y, PX, PY, 262)) { const q = this.pote.pop(); this.lanca({ x: this.potx + q.x, y: CASA.y + q.y, r: q.r }, x, y); }
+      else if (x < 380) { const q = this.pote.sort((a, b) => dist(b.x + this.potx, b.y + CASA.y, x, y) - dist(a.x + this.potx, a.y + CASA.y, x, y)).pop(); this.arr = { x, y, r: q.r }; this.usa = true; som.pop(); }
+    }
     if (et === 'forno' && !this.indo && y > 250) { this.indo = true; som.pop(); anima(this.p, { y: 500, s: .8, f: .375 }, .7, () => { this.et = 'assando'; this.tempo = 0; fala('Está assando! Que cheirinho bom!', 'ASSANDO... QUE CHEIRINHO!'); }); }
     if (et === 'tirar' && x > 300 && x < 980) { som.plim(); this.et = 'cortar'; this.ct = { on: false, k: 0 }; this.p = { x: PX, y: PY, s: 1 }; festaCores(PX, PY); fala('Agora corta a pizza!', 'CORTA A PIZZA!'); }
     if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { som.plim(); festaCores(PX, PY); depois(1, () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda a pizza na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
-    if (et === 'caixa') { const k = this.cx; if (this.fechou) { if (perto(x, y, 1130, 600, 95)) { som.plim(); vai('moto'); } return; } if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { this.fechou = true; som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar a pizza!', 'VAMOS ENTREGAR!'); }); }); }
+    if (et === 'caixa') { const k = this.cx; if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar a pizza!', 'VAMOS ENTREGAR!'); depois(2.6, () => vai('moto')); }); }); }
   },
   arrasta(x, y) {
-    if (this.et === 'massa') { this.ac = (this.ac || 0) + dist(x, y, this.ux || x, this.uy || y); this.ux = x; this.uy = y; this.rolo.x = x; this.rolo.y = y; if (this.ac > 230 && perto(x, y, PX, PY, 290)) { this.ac = 0; this.amassa(x, y); this.rolo.x = x; } }
+    if (dist(x, y, this.ix, this.iy) > 28) this.mexeu = true;
+    if (this.arr) { this.arr.x = x; this.arr.y = y; return; }
+    if (!this.usa) return; this.fer.x = x; this.fer.y = y;
+    if (this.et === 'massa') { if (perto(x, y, PX, PY, 290)) this.ac += dist(x, y, this.ux, this.uy); if (this.ac > 190) { this.ac = 0; this.amassa(x, y); } this.ux = x; this.uy = y; }
     if (this.et === 'molho' || this.et === 'queijo') this.passa(x, y);
   },
-  solta(x, y) { if (this.et === 'cob' && this.arr) this.poe(x, y, this.arr); this.arr = 0; if (this.et === 'massa') { this.rolo.x = 980; this.rolo.y = 400; } },
+  solta(x, y) {
+    if (this.arr) { const a = this.arr; this.arr = null; this.lanca(a, this.mexeu ? x : -999, y); }
+    if (this.usa && ['massa', 'molho', 'queijo'].includes(this.et)) { if (this.noObj && !this.mexeu) this.sozinho(); else { const c = this.casaFer(); anima(this.fer, { x: c.x, y: c.y }, .3); } }
+    this.usa = false;
+  },
   dica() {
-    const e = this.et; if (e === 'massa' || (e === 'forno' && !this.indo) || e === 'tirar') return { x: 640, y: e === 'massa' ? 390 : 480 };
-    if (e === 'molho' || e === 'queijo') return this.faltando();
-    if (e === 'cob') { if (this.ok()) return { x: 1130, y: 600 }; const f = J.pedido.cob.find(k => this.conta(k) < 3); if (f !== this.sel) return { x: 170, y: 270 + J.pedido.cob.indexOf(f) * 230 }; const n = J.pizza.cob.length; return { x: PX + Math.cos(n * 2.4) * 120, y: PY + Math.sin(n * 2.4) * 120 }; }
-    if (e === 'cortar' && !this.ct.on && J.pizza.cortes < 3) return { x: PX, y: PY }; if (e === 'caixa') return this.fechou ? { x: 1130, y: 600 } : this.cx.go ? null : { x: PX, y: 420 }; return null;
+    const e = this.et, c = this.casaFer(); if (e === 'massa' || e === 'molho' || e === 'queijo') return this.indoSo || this.usa ? null : { x: c.x, y: c.y, x2: PX, y2: PY };
+    if (e === 'cob' && this.pote.length) { const v = this.vagas.find(v => !v.ok) || { x: 0, y: 0 }; return { x: this.potx, y: CASA.y, x2: PX + v.x, y2: PY + v.y }; }
+    if ((e === 'forno' && !this.indo) || e === 'tirar') return { x: 640, y: 480 };
+    if (e === 'cortar' && !this.ct.on && J.pizza.cortes < 3) return { x: PX, y: PY }; if (e === 'caixa') return this.cx.go ? null : { x: PX, y: 420 }; return null;
   },
 };
 
-// ===== MOTO =====
-const FAIXA = [455, 555, 655];
+// ===== ENTREGA: corrida com pulo, e um dinossauro para montar no meio do caminho =====
+const CHAO = 622, BOT = { x: 1130, y: 590, r: 104 };
 CENAS.moto = {
   entra() {
-    this.d = 0; this.fim = J.facil ? 6200 : 8200; this.v = 0; this.f = 1; this.y = FAIXA[1]; this.tr = 0; this.pulo = 0; this.obj = []; this.bz = 0; this.mt = 0;
-    for (let x = 1300, i = 0; x < this.fim - 700; x += rnd(300, 390), i++) { const f = Math.floor(rnd(0, 3)); this.obj.push({ x, f, t: 'estrela' });
-      if (i % 2) this.obj.push({ x: x + 60, f: (f + 1 + Math.floor(rnd(0, 2))) % 3, t: pick(['cone', 'poca', 'pato']) }); }
-    fala(J.facil ? 'Vamos lá! Aperta a buzina!' : 'Vamos lá! Pega as estrelas! Aperta em cima ou embaixo para desviar!', J.facil ? 'VRUM! APERTA A BUZINA!' : 'PEGA AS ESTRELAS!');
+    this.d = 0; this.fim = J.facil ? 6600 : 8400; this.v = 0; this.px = 300; this.h = 0; this.vh = 0; this.saltos = 0; this.tr = 0; this.obj = []; this.mt = 0; this.espera = 0;
+    this.veic = GENTE[J.quem].vTipo; this.meio = Math.round(this.fim * .42); this.bicho = pick(MONTARIAS.filter(m => m !== this.veic)); this.sobe = null;
+    for (let x = 1350, i = 0; x < this.fim - 500; i++) {
+      if (this.meio > 0 && Math.abs(x - this.meio - 300) < 560) { x += 200; continue; }
+      this.obj.push({ x, t: pick(['pedra', 'poca', 'pato', 'cacto', 'tronco']) }); [-95, 0, 95].forEach((q, j) => this.obj.push({ x: x + q, t: 'estrela', h: j === 1 ? 255 : 205 }));
+      const l = J.facil ? 900 : rnd(690, 860); this.obj.push({ x: x + l / 2, t: 'estrela', h: 70 }); x += l;
+    }
+    fala('Vamos lá! Aperta para pular!', 'APERTA PARA PULAR!');
+  },
+  perfil() { const p = GENTE[J.quem]; return this.dino ? { ...p, vTipo: this.bicho, vCor: COR_DE[this.bicho] } : p; },
+  prox() { return this.obj.find(o => o.t !== 'estrela' && !o.ok && o.x - this.d > this.px + 40); },
+  pula() {
+    if (this.chegou || this.sobe || this.saltos >= 2) return; this.saltos++; this.pulou = true; this.vh = this.saltos === 1 ? 1000 : 720; som.pulo(); if (this.v < 380) this.v = 380;
+    faisca(this.px - 40, CHAO - this.h, 6, ['#fff', '#e8e2d6'], { v: 160, sobe: 20 });
   },
   passo(dt) {
-    const falta = this.fim - this.d, alvo = this.chegou ? 0 : falta < 500 ? clamp(falta * .9, 60, 400) : this.tr > 0 ? 210 : 410;
-    this.v += (alvo - this.v) * Math.min(1, dt * 3); this.d += this.v * dt; this.tr = Math.max(0, this.tr - dt); this.bz = Math.max(0, this.bz - dt);
-    this.mt -= dt; if (this.mt < 0 && !this.chegou) { this.mt = .13; som.motor(); faisca(170, this.y - 20, 1, ['rgba(255,255,255,.8)'], { g: -60, v: 70, r: 12, vida: .7 }); }
-    if (J.facil) { const o = this.obj.find(o => o.t === 'estrela' && !o.ok && o.x - this.d > 310); if (o && o.x - this.d < 620) this.f = o.f; }
-    this.y += (FAIXA[this.f] - this.y) * Math.min(1, dt * 7);
-    this.obj.forEach(o => { const x = o.x - this.d; if (o.fuga) { o.fy = (o.fy || 0) - dt * 420; o.x += dt * 260; return; }
-      if (o.ok || Math.abs(x - 330) > 70 || Math.abs(this.y - FAIXA[o.f]) > 45) return; o.ok = true;
-      if (o.t === 'estrela') { J.estrelas++; som.plim(); faisca(x, FAIXA[o.f] - 50, 12, ['#ffd23c', '#fff3a8'], { tipo: 'estrela' }); }
-      else if (o.t === 'pato') { o.fuga = true; som.quac(); }
-      else { this.tr = .8; som.bate(); if (o.t === 'poca') faisca(x, FAIXA[o.f], 22, ['#6cc4f0', '#bfe8ff'], { sobe: 260 }); else { o.voa = 0; anima(o, { voa: 1 }, .8); } } });
-    if (falta < 12 && !this.chegou) { this.chegou = true; this.d = this.fim; som.festa(); festaCores(700, 350, 40); fala(J.pedido.dest === 'casa' ? 'Chegamos na casa!' : 'Chegamos no shopping!', 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
+    const falta = this.fim - this.d, o1 = this.prox(), dx = o1 ? o1.x - this.d - this.px : 9999;
+    // primeira vez: o jogo espera a criança descobrir o pulo
+    const aula = !this.pulou && dx < 260; if (aula) { this.espera += dt; ocioso = Math.max(ocioso, 9); if (this.espera > (J.facil ? 3 : 7)) this.pula(); }
+    if (J.facil && this.pulou && dx < 170 && this.h === 0) this.pula();
+    let alvo = this.chegou || this.sobe || aula ? 0 : falta < 460 ? clamp(falta * .9, 60, 380) : this.tr > 0 ? 200 : 380;
+    this.v += (alvo - this.v) * Math.min(1, dt * (aula || this.sobe ? 12 : 4)); this.d += this.v * dt; this.tr = Math.max(0, this.tr - dt);
+    if (this.h > 0 || this.vh > 0) { this.h += this.vh * dt; this.vh -= 2000 * dt; this.h = Math.min(this.h, 400); if (this.h <= 0) { this.h = 0; this.vh = 0; this.saltos = 0; som.massa(); faisca(this.px, CHAO, 8, ['#fff', '#cfc9c0'], { v: 170, sobe: 20 }); } }
+    this.mt -= dt; if (this.mt < 0 && !this.chegou && !this.sobe && this.h === 0 && !aula) { this.mt = this.anda() ? .24 : .13; this.anda() ? som.passo() : som.motor(); if (!this.anda()) faisca(this.px - 130, CHAO - 20, 1, ['rgba(255,255,255,.8)'], { g: -60, v: 70, r: 12, vida: .7 }); }
+    // encontro com o dinossauro
+    if (this.meio > 0 && !this.dino && !this.sobe && this.d >= this.meio && this.h === 0) { this.d = this.meio; this.v = 0; this.sobe = { k: 0 }; const nb = { dino: 'dinossauro', leao: 'leão', tubarao: 'tubarão', dragao: 'dragão' }[this.bicho]; som.rugido(); fala(`Oba! Sobe no ${nb}!`, `SOBE NO ${nb.toUpperCase()}!`);
+      anima(this.sobe, { k: 1 }, 1.1, () => { this.sobe = null; this.dino = true; this.px = 560; som.plim(); festaCores(560, 420, 40); anima(this, { px: 300 }, 2.2); }); }
+    this.obj.forEach(o => {
+      const x = o.x - this.d; if (o.fuga) { o.fy = (o.fy || 0) - dt * 420; o.x += dt * 260; return; } if (o.ok) return;
+      if (o.t === 'estrela') { if (Math.abs(x - this.px) < 95 && Math.abs(o.h - this.h - 95) < 125) { o.ok = true; J.estrelas++; som.estrela(); faisca(x, CHAO - o.h, 9, ['#ffd23c', '#fff3a8'], { tipo: 'estrela' }); } return; }
+      if (o.t === 'pato' && x - this.px < 60 && x > this.px - 60 && this.h > 55) { o.ok = o.fuga = true; som.quac(); return; }
+      if (Math.abs(x - this.px) > 60 || this.h > 55) return; o.ok = true;
+      if (o.t === 'pato') { o.fuga = true; som.quac(); return; }
+      this.tr = .7; som.bate(); if (o.t === 'poca') faisca(x, CHAO, 22, ['#6cc4f0', '#bfe8ff'], { sobe: 260 }); else { o.voa = 0; anima(o, { voa: 1 }, .8); }
+    });
+    if (falta < 12 && !this.chegou && this.h === 0) { this.chegou = true; this.d = this.fim; som.festa(); festaCores(700, 350, 40); fala(J.pedido.dest === 'casa' ? 'Chegamos na casa!' : 'Chegamos no shopping!', 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
+    if (this.d > this.fim) this.d = this.fim;
   },
+  anda() { return this.dino || MONTARIAS.includes(this.veic); },
   desenha() {
-    const d = this.d; rr(-M, -M, W + 2 * M, H + M, 0, '#aee3ff'); ci(170, 170, 58, '#ffe06b', '#ffc93c', 8);
-    const rep = (p, l, fn) => { const o = (d * p) % l, n0 = Math.floor(d * p / l); for (let i = -1; i * l - o < W + M; i++) fn(i * l - o, n0 + i); };
+    const d = this.d, p = this.perfil(); rr(-M, -M, W + 2 * M, H + M, 0, '#aee3ff'); ci(170, 170, 58, '#ffe06b', '#ffc93c', 8);
     const rp = (p, l, fn) => { const s = d * p, a = Math.floor((s - M) / l); for (let i = a; i * l - s < W + M; i++) fn(i * l - s, i); };
-    rp(.06, 420, (x, i) => nuvem(x, 120 + (Math.abs(i) % 3) * 45, 1)); rp(.18, 520, x => el(x, 400, 360, 150, '#a5dd94')); 
-    rr(-M, 340, W + 2 * M, 100, 0, '#8fd17c');
-    const chega = this.fim + 760 - d, cs = ['#ffe08a', '#c7e8ff', '#ffc9d8', '#d6f0c0'];
-    rp(1, 480, (x, i) => { if (Math.abs(x - chega) < 640 || x > chega) return; const n = Math.abs(i); n % 3 === 2 ? (arvore(x - 90, 392, 1.1), arvore(x + 80, 398, .9)) : casa(x, 394, .7, cs[n % 4]); if (n % 3 !== 2) arvore(x + 235, 398, .85); });
-    J.pedido.dest === 'casa' ? casa(chega, 398, .85, '#ffe08a') : shopping(chega, 398, .72);
-    if (J.pedido.dest === 'casa') gente(J.pedido.cli, chega + 190, 400, .5, { t: T, bracos: 1 });
-    rr(-M, 398, W + 2 * M, 300 + M, 0, '#6d6a78'); rr(-M, 392, W + 2 * M, 16, 0, '#e8e2d6', INK, 4); rr(-M, 690, W + 2 * M, H + M, 0, '#8fd17c', INK, 5);
-    rp(1, 160, x => { rr(x, 494, 84, 9, 4, '#fff'); rr(x, 594, 84, 9, 4, '#fff'); });
-    const objs = this.obj.map(o => ({ y: FAIXA[o.f], fn: () => this.des(o) })); objs.push({ y: this.y + 1, fn: () => veiculo(300, this.y + 12 + Math.sin(T * 30) * 1.5, .92, GENTE[J.quem], d / 330, this.tr > 0 ? Math.sin(T * 30) * .07 : (FAIXA[this.f] - this.y) * .0016) });
-    objs.sort((a, b) => a.y - b.y).forEach(o => o.fn());
+    rp(.06, 420, (x, i) => nuvem(x, 120 + (Math.abs(i) % 3) * 45, 1)); rp(.18, 520, x => el(x, 460, 360, 170, '#a5dd94'));
+    rr(-M, 400, W + 2 * M, 200, 0, '#8fd17c');
+    const chega = this.fim + 800 - d, cs = ['#ffe08a', '#c7e8ff', '#ffc9d8', '#d6f0c0'];
+    rp(1, 480, (x, i) => { if (Math.abs(x - chega) < 640 || x > chega) return; const n = Math.abs(i); n % 3 ? (arvore(x - 110, 508, 1.15), arvore(x + 50, 514, .85), arvore(x + 220, 508, 1)) : (casa(x, 510, .7, cs[n % 4]), arvore(x + 235, 514, .85)); });
+    J.pedido.dest === 'casa' ? casa(chega, 514, .95, '#ffe08a') : shopping(chega, 514, .82);
+    if (J.pedido.dest === 'casa') gente(J.pedido.cli, chega + 205, 520, .55, { t: T, bracos: 1 });
+    rp(1, 210, (x, i) => { flor(x, 500 - (Math.abs(i) % 3) * 9, .5, CORES[Math.abs(i) % 6]); }); rp(1.0, 760, (x, i) => { const y = 430 + Math.sin(T * 2 + i) * 34, a = .35 + Math.abs(Math.sin(T * 9 + i)) * .65, c = CORES[Math.abs(i * 5) % 6]; [-1, 1].forEach(s => { el(x + s * 11 * a, y - 6, 12 * a, 13, c, INK, 3); el(x + s * 9 * a, y + 9, 8 * a, 9, c, INK, 3); }); line(x, y - 14, x, y + 14, INK, 5); });
+    rr(-M, 524, W + 2 * M, 300 + M, 0, '#e6bd85'); rr(-M, 516, W + 2 * M, 16, 0, '#6cc16a', INK, 4); rr(-M, 696, W + 2 * M, H + M, 0, '#8fd17c', INK, 5);
+    rp(1, 190, (x, i) => { const n = Math.abs(i); el(x, 560 + (n % 3) * 46, 13, 7, '#cf9f66'); el(x + 80, 664 - (n % 2) * 24, 18, 8, '#d6a970'); });
+    this.obj.forEach(o => this.des(o));
+    // dinossauro esperando, com um balão mostrando que dá para subir
+    if (this.meio > 0) { const xd = this.meio + 560 - d, xv = this.meio + 300 - d, dd = { ...GENTE[J.quem], vTipo: this.bicho, vCor: COR_DE[this.bicho] };
+      if (this.sobe || this.dino) veiculo(xv, CHAO, .92, GENTE[J.quem], T * .3, 0, false);
+      if (!this.dino && xd < W + 300) { veiculo(xd, CHAO - Math.abs(Math.sin(T * 5)) * 10, .92, dd, 0, 0, false); if (!this.sobe) at(xd - 10, CHAO - 330 + Math.sin(T * 5) * 8, 1, 0, () => svg('M-20-30 L20-30 L20 0 L42 0 L0 40 L-42 0 L-20 0Z', '#ffd23c', INK, 6)); }
+      if (this.sobe) { const k = this.sobe.k; gente(J.quem, 290 + k * 250, CHAO - 80 - Math.sin(k * Math.PI) * 230 - k * 30, .56, { t: T, bracos: 1, boca: 'aberta' }); } }
+    if (!this.sobe) { if (this.h > 0) el(this.px, CHAO + 4, 110 - this.h * .15, 11, 'rgba(0,0,0,.2)'); veiculo(this.px, CHAO - this.h + (this.v > 60 && !this.h ? Math.sin(T * 30) * 1.5 : 0), .92, p, d / 330, this.tr > 0 ? Math.sin(T * 30) * .07 : this.h > 0 ? clamp(-this.vh * .00022, -.2, .2) : 0); }
     // barra do caminho
-    rr(330, 88, 560, 22, 11, '#fff', INK, 5); rr(333, 91, 554 * clamp(d / this.fim, .04, 1), 16, 8, '#4caf50'); veiculo(330 + 560 * clamp(d / this.fim, 0, 1), 110, .24, GENTE[J.quem], 0, 0, false); J.pedido.dest === 'casa' ? casa(930, 122, .17, '#ffe08a') : shopping(940, 122, .13);
+    rr(330, 88, 560, 22, 11, '#fff', INK, 5); rr(333, 91, 554 * clamp(d / this.fim, .04, 1), 16, 8, '#4caf50'); veiculo(330 + 560 * clamp(d / this.fim, 0, 1), 110, .24, p, 0, 0, false); J.pedido.dest === 'casa' ? casa(930, 122, .17, '#ffe08a') : shopping(940, 122, .13);
     star(1040, 100, 27, '#ffd23c'); text(String(J.estrelas), 1092, 102, 46, '#fff', { stroke: INK, lw: 10 });
-    const b = 1 + (this.bz > 0 ? .15 : 0); at(1165, 610, b, 0, () => { ci(0, 5, 78, '#b07a10'); ci(0, 0, 78, '#ffd23c', INK, 7); svg('M-46-14 L-20-14 L22-40 L22 40 L-20 14 L-46 14Z', '#ee4b3a', INK, 6); arc(24, 0, 20, -.8, .8, INK, 7); arc(24, 0, 36, -.8, .8, INK, 7); });
+    // botão grande de pulo (a tela toda também vale)
+    const ap = this.h > 0 ? .9 : 1 + Math.sin(T * 5) * .03; at(BOT.x, BOT.y, ap, 0, () => { ci(0, 7, BOT.r, '#b07a10'); ci(0, 0, BOT.r, '#ffd23c', INK, 8); el(0, 62, 46, 8, 'rgba(74,44,42,.25)'); const j = Math.abs(Math.sin(T * 3.4)) * 34; veiculo(-2, 54 - j, .4, { ...p, vTipo: this.anda() ? p.vTipo : this.bicho, vCor: this.anda() ? p.vCor : COR_DE[this.bicho], adesivo: 'nenhum' }, 0, 0, false); });
   },
   des(o) {
-    const x = o.x - this.d, y = FAIXA[o.f]; if (x < -M || x > W + M) return;
-    if (o.t === 'estrela') { if (!o.ok) star(x, y - 46 + Math.sin(T * 4 + o.x) * 6, 36, '#ffd23c', Math.sin(T * 3) * .2); }
-    if (o.t === 'poca') { el(x, y, 70, 17, '#6cc4f0', '#3a92c4', 5); el(x - 20, y - 4, 18, 4, '#d8f2ff'); }
-    if (o.t === 'cone') { const k = o.voa || 0; if (k < 1) at(x + k * 260, y - Math.sin(k * Math.PI) * 170, 1, k * 8, () => { rr(-36, -6, 72, 14, 5, '#ff7b2e', INK); poly([-22, -6, 22, -6, 7, -72, -7, -72], '#ff7b2e', INK); poly([-17, -26, 17, -26, 12, -44, -12, -44], '#fff'); }); }
-    if (o.t === 'pato') pato(x, y + (o.fy || 0), .9, o.fuga ? T * 4 : T);
+    const x = o.x - this.d, y = CHAO; if (x < -M || x > W + M) return;
+    if (o.t === 'estrela') { if (!o.ok) star(x, y - o.h + Math.sin(T * 4 + o.x) * 6, 32, '#ffd23c', Math.sin(T * 3) * .2); }
+    if (o.t === 'poca') { el(x, y + 4, 74, 17, '#6cc4f0', '#3a92c4', 5); el(x - 20, y, 18, 4, '#d8f2ff'); }
+    if (o.t === 'pato') pato(x, y + (o.fy || 0), .95, o.fuga ? T * 4 : T);
+    const k = o.voa || 0; if (k >= 1) return; const v = fn => at(x + k * 260, y - Math.sin(k * Math.PI) * 170, 1, k * 8, fn);
+    if (o.t === 'pedra') v(() => { svg('M-46 4 Q-52-34-22-50 Q8-68 32-42 Q54-24 46 4Z', '#a9a4ae', INK); svg('M-26-28 Q-14-42 2-42', null, '#d5d1d9', 7); ci(16, -16, 5, '#8c8792'); });
+    if (o.t === 'cacto') v(() => { svg('M-13-36 L-34-36 L-34-58 M13-26 L34-26 L34-52', null, INK, 25); rr(-17, -88, 34, 92, 17, '#4fb553', INK); svg('M-13-36 L-34-36 L-34-58 M13-26 L34-26 L34-52', null, '#4fb553', 15); flor(0, -90, .55); });
+    if (o.t === 'tronco') v(() => { rr(-44, -44, 88, 46, 20, '#a8703f', INK); el(32, -21, 13, 22, '#e2b77a', INK, 5); ci(32, -21, 6, null, '#a8703f', 3); line(-26, -30, 4, -30, '#7d4f28', 4); line(-20, -14, 8, -14, '#7d4f28', 4); });
   },
-  toque(x, y) {
-    if (perto(x, y, 1165, 610, 105)) { this.bz = .25; som.buzina(); this.obj.forEach(o => { const q = o.x - this.d; if (o.t === 'pato' && !o.fuga && q > 200 && q < 1300) { o.fuga = true; som.quac(); } }); return; }
-    if (J.facil) { som.buzina(); festaCores(x, y, 6); return; } this.mira(x, y);
-  },
-  mira(x, y) { this.f = y < 500 ? 0 : y < 600 ? 1 : 2; },
-  arrasta(x, y) { if (!J.facil && x < 1040) this.mira(x, y); },
-  dica() { return this.chegou || this.d > 2600 ? null : J.facil ? { x: 1165, y: 610 } : null; },
+  toque() { this.pula(); },
+  dica() { return !this.pulou && !this.sobe ? { x: BOT.x, y: BOT.y } : null; },
 };
 
 // ===== ENTREGA EM CASA =====
@@ -461,7 +527,7 @@ CENAS.shopping = {
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#ffe9f1'); rr(-M, AND[0], W + 2 * M, H + M, 0, '#c9a5d8', INK, 6);
     [1, 2].forEach(a => rr(-M, AND[a], W + 2 * M, 24, 0, '#c9a5d8', INK, 5));
-    this.loja(30, AND[1], 250, '#ffd9a0', 'BRINQUEDOS', (x, y) => { gente('robo', x - 50, y + 42, .3, { t: T }); ci(x + 50, y + 14, 28, '#3d8fe0', INK, 4); svg(`M${x + 24} ${y + 14} Q${x + 50} ${y} ${x + 76} ${y + 14}`, null, '#fff', 6); });
+    this.loja(30, AND[1], 250, '#ffd9a0', 'BRINQUEDOS', (x, y) => { gente('dino', x - 50, y + 42, .3, { t: T }); ci(x + 50, y + 14, 28, '#3d8fe0', INK, 4); svg(`M${x + 24} ${y + 14} Q${x + 50} ${y} ${x + 76} ${y + 14}`, null, '#fff', 6); });
     this.loja(310, AND[1], 210, '#cfe6ff', 'SORVETE', (x, y) => { poly([x - 24, y + 2, x + 24, y + 2, x, y + 46], '#e2ad70', INK, 4); ci(x - 14, y - 8, 20, '#ff9fbd', INK, 4); ci(x + 14, y - 8, 20, '#fff3c4', INK, 4); });
     this.loja(780, AND[1], 210, '#d6f0c0', 'BICHINHOS', (x, y) => { gente('gato', x - 40, y + 42, .3, { t: T }); pato(x + 50, y + 40, .7, T); });
     this.loja(1020, AND[1], 230, '#fff3a8', 'LIVROS', (x, y) => CORES.forEach((c, i) => rr(x - 72 + i * 24, y - 22 + (i % 2) * 8, 22, 66 - (i % 2) * 8, 3, c, INK, 4)));
@@ -475,13 +541,13 @@ CENAS.shopping = {
     const e = this.el; rr(568, e.y - 176, 144, 176, 8, '#ffe9a8', INK, 6);
     if (this.dentro) gente(J.quem, 640, e.y - 6, .5, { t: T });
     const w = 70 * (1 - e.ab) + 6; rr(570, e.y - 172, w, 170, 4, 'rgba(120,170,215,.85)', INK, 4); rr(710 - w, e.y - 172, w, 170, 4, 'rgba(120,170,215,.85)', INK, 4);
-    if (!this.foi) at(790, 600, 1 + Math.sin(T * 5) * .07, 0, () => { ci(0, 0, 48, '#4caf50', INK, 7); svg('M0-26 L24 4 L10 4 L10 26 L-10 26 L-10 4 L-24 4Z', '#fff', INK, 4); });
+    if (!this.foi) at(790, 600, 1 + Math.sin(T * 5) * .07, 0, () => { rr(-46, -62, 92, 124, 16, '#d9dde3', INK, 6); ci(0, 0, 34, '#ffd23c', INK, 6); svg('M0-19 L18 8 L-18 8Z', INK); });
     gente(J.pedido.cli, 1080, AND[2], .56, { t: T, bracos: 1, boca: this.deu ? 'aberta' : 'riso' }); rr(953, AND[2] - 50, 14, 50, 3, '#8a8f99', INK, 4); rr(890, AND[2] - 62, 140, 16, 8, '#fff', INK, 4);
     if (!this.dentro) { gente(J.quem, this.p.x, this.p.y - Math.abs(Math.sin(T * 10)) * (this.anda ? 8 : 0), .56, { t: T, bracos: this.deu ? 1 : 0 }); }
     if (!this.deu || this.cx) { const c = this.cx || { x: this.dentro ? 640 : this.p.x + 44, y: (this.dentro ? e.y : this.p.y) - 60 }; caixa(c.x, c.y, .28, 0); }
   },
   toque(x, y) {
-    if (!this.foi) { if (x > 520 && x < 870 && y > 80) { this.foi = this.anda = true; som.plim();
+    if (!this.foi) { if (y > 80) { this.foi = this.anda = true; som.plim();
       anima(this.p, { x: 640 }, 1.4, () => { this.dentro = true; this.anda = false; anima(this.el, { ab: 0 }, .4, () => { fala('Estamos subindo!', 'SUBINDO...'); anima(this.el, { y: AND[1] }, 1.3, () => { som.bip(); anima(this.el, { y: AND[2] }, 1.3, () => { som.dingdong(); anima(this.el, { ab: 1 }, .4, () => { this.dentro = false; this.anda = true; this.p = { x: 640, y: AND[2] }; anima(this.p, { x: 830 }, .9, () => { this.anda = false; this.pode = true; fala('Entrega a pizza na mesa!', 'ENTREGA A PIZZA!'); }); }); }); }); }); }); } return; }
     if (this.pode && !this.ent && y < 340 && x > 720) { this.ent = true; som.pop(); this.cx = { x: 874, y: AND[2] - 60 }; anima(this.cx, { x: 960, y: AND[2] - 88 }, .6, () => entregue(this, 1000, 200), suave, 70); }
   },
@@ -529,20 +595,19 @@ CENAS.comer = {
 
 // ===== FESTA =====
 CENAS.festa = {
-  entra() { som.festa(); this.c = 0; fala(comNome('Parabéns', GENTE[J.quem].nome, 'Você é demais!'), 'PARABÉNS!'); },
-  passo(dt) { this.c -= dt; if (this.c < 0) { this.c = .25; faisca(rnd(0, W), -10, 5, CORES, { sobe: -80, g: 220, vida: 3, v: 160 }); } },
+  entra() { som.festa(); this.c = 0; this.r = -1; fala(comNome('Parabéns', GENTE[J.quem].nome, 'Você é demais!'), 'PARABÉNS!'); },
+  passo(dt) { this.r += dt; if (this.r > 3.4) { this.r = 1.3; } else if (this.r > 1.3 && this.r < 1.3 + dt) som.toca(); if (this.r > 2) this.r = -2; this.c -= dt; if (this.c < 0) { this.c = .25; faisca(rnd(0, W), -10, 5, CORES, { sobe: -80, g: 220, vida: 3, v: 160 }); } },
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#8e5bd0'); at(640, 380, 1, T * .15, () => { for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1700, i * TAU / 12, (i + .5) * TAU / 12); g.closePath(); paint('#9d6cdc'); } });
     nome('PARABÉNS!', 165, 110); const b = Math.abs(Math.sin(T * 6)) * 26;
     const tr = JOGADORES.length > 2; if (tr) gente('p3', 308, 600 - 13 - b / 2, .82, { t: T + 1, bracos: 1, boca: 'aberta' });
     gente('p1', tr ? 120 : 230, 600 - b, tr ? .82 : 1.1, { t: T, bracos: 1, boca: 'aberta' }); gente('p2', 1050, 600 - 26 + b, 1.1, { t: T, bracos: 1, boca: 'aberta' });
     const n = Math.min(entregas, 10); rr(400, 250, 480, 160, 30, '#fff', INK, 7); for (let i = 0; i < 10; i++) at(460 + (i % 5) * 90, 295 + Math.floor(i / 5) * 72, .5, 0, () => { g.globalAlpha = i < (n ? (entregas - 1) % 10 + 1 : 0) ? 1 : .15; ci(0, 0, 58, '#e2a251', INK, 8); ci(0, 0, 46, '#ffd766'); [[-18, -12], [18, -8], [0, 20]].forEach(q => ci(q[0], q[1], 12, '#c23a2e')); g.globalAlpha = 1; });
-    at(640, 540, 1 + Math.sin(T * 5) * .05, 0, () => { ci(0, 6, 108, '#2c7a31'); ci(0, 0, 108, '#4caf50', INK, 8); telefone(0, 4, .52); }); text('MAIS UMA PIZZA!', 640, 680, 38, '#fff', { stroke: INK, lw: 10 });
+    at(640, 540, 1 + Math.sin(T * 5) * .05, 0, () => { telefone(this.r > 1.3 ? Math.sin(T * 60) * 6 : 0, 0, .85); }); text('MAIS UMA PIZZA!', 640, 680, 38, '#fff', { stroke: INK, lw: 10 });
   },
   toque(x, y) { if (perto(x, y, 640, 540, 140)) { som.plim(); J.solto = false; novoPedido(); vai('telefone'); } else festaCores(x, y, 14), som.pop(); },
   dica() { return { x: 640, y: 540 }; },
 };
-CENAS.cozinha.nome = 'cozinha';
 
 // ---------- Entrada ----------
 let esc = 1, ox = 0, oy = 0;
@@ -582,7 +647,7 @@ function quadro() {
   g.save(); cena.desenha(); g.restore();
   parts.forEach(p => { const k = 1 - p.t / p.vida; g.globalAlpha = Math.min(1, k * 2); if (p.tipo === 'estrela') star(p.x, p.y, p.r * 1.3, p.c, p.t * 5, null); else if (p.tipo === 'coracao') at(p.x, p.y, p.r / 9, 0, () => svg('M0 12 Q-20-4-10-13 Q-3-17 0-7 Q3-17 10-13 Q20-4 0 12Z', p.c, INK, 2)); else ci(p.x, p.y, p.r, p.c); }); g.globalAlpha = 1;
   // dica da mãozinha
-  if (ocioso > (J.facil ? 2.2 : 4) && !trans && cena.dica) { const d = cena.dica(); if (d) { const b = Math.abs(Math.sin(T * 4)) * 22; g.globalAlpha = .9; ci(d.x, d.y, 44 - b, null, '#fff', 8); g.globalAlpha = 1; mao(d.x + 8, d.y + 10 + b); } }
+  if (ocioso > (J.facil ? 1.6 : 2.5) && !trans && cena.dica) { const d = cena.dica(); if (d && d.x2 !== undefined) { const k = (T * .7) % 1, q = suave(clamp(k * 1.5 - .15, 0, 1)); g.globalAlpha = k > .85 ? (1 - k) / .15 : 1; mao(d.x + (d.x2 - d.x) * q + 8, d.y + (d.y2 - d.y) * q + 10); g.globalAlpha = 1; } else if (d) { const b = Math.abs(Math.sin(T * 4)) * 22; g.globalAlpha = .9; ci(d.x, d.y, 44 - b, null, '#fff', 8); g.globalAlpha = 1; mao(d.x + 8, d.y + 10 + b); } }
   // legenda, casinha e som
   if (legenda && legT < 5 && cena.nome !== 'inicio') { g.font = `800 34px ${FONT}`; const w = Math.min(900, g.measureText(legenda).width + 60); rr(640 - w / 2, 12, w, 60, 30, '#fff', INK, 6); text(legenda, 640, 43, 34, INK, { max: 840 }); }
   { const ini = cena.nome === 'inicio'; g.globalAlpha = ini ? .75 : 1; ci(48, 46, 34, '#fff', INK, 5);
@@ -592,5 +657,4 @@ function quadro() {
   if (cv.height > cv.width * 1.1) { const y = -oy / esc + 260; at(640, Math.min(-150, y), 2, 0, () => { rr(-130, -55, 260, 110, 30, '#fff', INK, 6); at(-70, 0, 1, Math.sin(T * 2) * .8 + .8, () => rr(-17, -30, 34, 60, 7, '#3d8fe0', INK, 5)); text('VIRE A TELA', 38, 2, 24, INK); }); }
 }
 let antes = 0;
-function laco(t) { const dt = Math.min(.05, (t - antes) / 1000 || 0); antes = t; passo(dt); quadro(); requestAnimationFrame(laco); }
-entra('inicio'); requestAnimationFrame(laco);
+function laco(t) { const dt = Math.min(.05, (t - antes) / 1000 || 0); antes = t; requestAnimationFrame(laco); passo(dt); quadro(); }

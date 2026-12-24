@@ -23,21 +23,22 @@ VOZ = {
     'vovoo': ('pm_santa', .88, ''),
     'dino': ('pm_alex', .9, 'rubberband=pitch=0.76,'),
     'gato': ('pf_dora', 1, 'rubberband=pitch=1.32,'),
-    'robo': ('pm_alex', .95, 'aecho=0.8:0.7:12|21:0.5|0.35,'),
+    'leao': ('pm_santa', .9, 'rubberband=pitch=0.84,'),
+    'dragao': ('pm_santa', .92, 'rubberband=pitch=1.16,'),
 }
 FALAS = [
     'Quem vai fazer pizza hoje?', 'Oi! Vamos fazer pizza!', 'Parabéns! Você é demais!', 'O telefone está tocando! Atende!',
-    'Vamos ao mercado comprar os ingredientes! Pega tudo da lista.', 'Pago! Agora vamos cozinhar!', 'Agora paga com o cartão!',
-    'Passa tudo no caixa! Bip, bip!', 'Amassa a massa! Aperta, aperta!', 'Agora espalha o molho de tomate!', 'Agora joga o queijo!',
+    'Vamos ao mercado! Coloca no carrinho tudo da lista.', 'Pago! Agora vamos cozinhar!', 'Agora paga com o cartão!',
+    'Passa tudo no caixa! Bip, bip!', 'Pega o rolo e passa na massa!', 'Pega a concha e espalha o molho!', 'Pega o queijo e joga na pizza!',
     'Ficou pronta! Tira a pizza do forno!', 'Coloca a pizza no forno!', 'Está assando! Que cheirinho bom!', 'Agora corta a pizza!',
-    'Guarda a pizza na caixa!', 'Prontinho! Vamos entregar a pizza!', 'Vamos lá! Aperta a buzina!',
-    'Vamos lá! Pega as estrelas! Aperta em cima ou embaixo para desviar!', 'Chegamos na casa!', 'Chegamos no shopping!',
+    'Guarda a pizza na caixa!', 'Prontinho! Vamos entregar a pizza!', 'Vamos lá! Aperta para pular!',
+    'Oba! Sobe no dinossauro!', 'Oba! Sobe no leão!', 'Oba! Sobe no tubarão!', 'Oba! Sobe no dragão!', 'Chegamos na casa!', 'Chegamos no shopping!',
     'Toca a campainha!', 'Aperta o elevador para subir!', 'Estamos subindo!', 'Entrega a pizza na mesa!', 'Hora de comer! Pega uma fatia!',
     'Que delícia!', 'Hum, que gostoso!', 'Quero mais uma!', 'Está muito bom!', 'Ops! Que barriga cheia!', 'Segura a casinha para sair.',
-    'Cria o seu personagem!', 'Escolhe o rosto e o cabelo!', 'Agora escolhe a roupa!', 'Agora escolhe o veículo!', 'Ficou demais!', 'Que surpresa legal!',
+    'Cria o seu personagem!', 'Escolhe o rosto e o cabelo!', 'Agora escolhe a roupa!', 'Quem vai levar a pizza?', 'Ficou demais!', 'Que surpresa legal!',
 ]
 OI = {'vovoa': 'Alô! Quem está falando é a vovó!', 'vovoo': 'Alô! Quem está falando é o vovô!', 'dino': 'Alô! Aqui é o dinossauro!', 'gato': 'Miau! Alô! Aqui é o gatinho!',
-      'robo': 'Bip bop! Alô! Quem está falando é o robô!'}
+      'leao': 'Alô! Quem está falando é o leão!', 'dragao': 'Alô! Quem está falando é o dragão!'}
 
 def artigo(v):
     return 'a' if v in ('farinha', 'calabresa', 'azeitona') else 'o'
