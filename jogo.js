@@ -141,7 +141,7 @@ const CENAS = {};
 
 // ===== INÍCIO =====
 CENAS.inicio = {
-  entra() { this.sel = 0; if (AC) fala(`Quem vai fazer pizza? ${NOMES[0]} ou ${NOMES[1]}?`, 'QUEM VAI JOGAR?'); },
+  entra() { this.sel = 0; if (AC) fala(`Quem vai fazer pizza? ${NOMES.slice(0, -1).join(', ')} ou ${NOMES[NOMES.length - 1]}?`, 'QUEM VAI JOGAR?'); },
   atalhos: [['telefone', 340], ['mercado', 460], ['cozinha', 580], ['moto', 700], ['shopping', 820], ['comer', 940]],
   desenha() {
     parede('#ffe3b0', '#ffdba0');
@@ -149,11 +149,12 @@ CENAS.inicio = {
     g.globalAlpha = .5; for (let i = 0; i < 14; i++) { const k = COBERTURAS[i % 8]; pedaco(k, -200 + i * 125, 90 + (i % 3) * 190, 1.1, T * .15 + i); } g.globalAlpha = 1;
     for (let i = 0; i < 9; i++) { rr(235 + i * 90, 24, 90, 34, 0, i % 2 ? '#fff' : '#ee4b3a', INK, 5); g.beginPath(); g.arc(280 + i * 90, 58, 45, 0, Math.PI); paint(i % 2 ? '#fff' : '#ee4b3a', INK, 5); }
     text('PIZZARIA', 640, 160, 104, '#ee4b3a', { stroke: '#fff', lw: 22 });
-    ['p1', 'p2'].forEach((k, i) => { const x = i ? 860 : 420, b = Math.abs(Math.sin(T * 3 + i * 1.4)) * 12;
-      rr(x - 150, 228, 300, 322, 40, i ? '#ffd3e1' : '#cfe6ff', INK, 7); gente(k, x, 488 - b, .8, { t: T + i, bracos: this.sel === k ? 1 : .35 }); text(GENTE[k].nome.toUpperCase(), x, 520, 42, INK, { max: 270 }); });
-    at(640, 400, .3 + Math.sin(T * 3) * .01, T * .3, () => g.drawImage(capa(), -PR, -PR, 520, 520));
+    JOGADORES.forEach((k, i) => { const x = this.cx(i), b = Math.abs(Math.sin(T * 3 + i * 1.4)) * 12;
+      rr(x - 140, 228, 280, 322, 40, ['#cfe6ff', '#ffd3e1', '#d3f3d6'][i], INK, 7); gente(k, x, 488 - b, .8, { t: T + i, bracos: this.sel === k ? 1 : .35 }); text(GENTE[k].nome.toUpperCase(), x, 520, 42, INK, { max: 250 }); });
+    (JOGADORES.length > 2 ? [95, 1185] : [640]).forEach(x => at(x, 400, .3 + Math.sin(T * 3) * .01, T * .3, () => g.drawImage(capa(), -PR, -PR, 520, 520)));
     this.atalhos.forEach(([k, x]) => { ci(x, 640, 50, '#fff', INK, 6); this.icone(k, x, 640); });
   },
+  cx(i) { return JOGADORES.length > 2 ? 325 + i * 315 : 420 + i * 440; },
   icone(k, x, y) {
     if (k === 'telefone') telefone(x, y + 2, .24); if (k === 'mercado') carrinho(x + 2, y + 10, .24);
     if (k === 'cozinha') { rr(x - 8, y - 4, 16, 34, 6, '#c98a50', INK, 4); at(x, y - 10, .16, 0, () => ci(0, 0, 130, '#d8372a', INK, 24)); }
@@ -167,10 +168,10 @@ CENAS.inicio = {
       else if (k === 'shopping') pizzaPronta(), vai('shopping');
       else if (k === 'comer') pizzaPronta(), vai('comer'); else vai(k); return;
     }
-    if (y > 215 && y < 565) { const q = x > 250 && x < 590 ? 'p1' : x > 690 && x < 1030 ? 'p2' : null; if (!q) return;
+    if (y > 215 && y < 565) { const q = JOGADORES.find((k, i) => Math.abs(x - this.cx(i)) < 152); if (!q) return;
       this.sel = q; J.quem = q; J.facil = q === 'p2'; J.solto = false; som.plim(); festaCores(x, y); novoPedido(); trava = .8; fala('Oi, ' + GENTE[q].nome + '! Vamos fazer pizza!', 'VAMOS FAZER PIZZA!'); depois(.8, () => vai('telefone')); }
   },
-  dica() { return { x: 420, y: 430 }; },
+  dica() { return { x: this.cx(0), y: 430 }; },
 };
 let _capa; function capa() { if (!_capa) { const a = J.pedido, b = J.pizza; J.pedido = { cob: ['calabresa', 'azeitona'] }; J.pizza = novaPizza(); pizzaPronta(); _capa = imgPizza(); J.pedido = a; J.pizza = b; } return _capa; }
 
@@ -509,7 +510,8 @@ CENAS.festa = {
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#8e5bd0'); at(640, 380, 1, T * .15, () => { for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1700, i * TAU / 12, (i + .5) * TAU / 12); g.closePath(); paint('#9d6cdc'); } });
     nome('PARABÉNS!', 165, 110); const b = Math.abs(Math.sin(T * 6)) * 26;
-    gente('p1', 230, 600 - b, 1.1, { t: T, bracos: 1, boca: 'aberta' }); gente('p2', 1050, 600 - 26 + b, 1.1, { t: T, bracos: 1, boca: 'aberta' });
+    const tr = JOGADORES.length > 2; if (tr) gente('p3', 308, 600 - 13 - b / 2, .82, { t: T + 1, bracos: 1, boca: 'aberta' });
+    gente('p1', tr ? 120 : 230, 600 - b, tr ? .82 : 1.1, { t: T, bracos: 1, boca: 'aberta' }); gente('p2', 1050, 600 - 26 + b, 1.1, { t: T, bracos: 1, boca: 'aberta' });
     const n = Math.min(entregas, 10); rr(400, 250, 480, 160, 30, '#fff', INK, 7); for (let i = 0; i < 10; i++) at(460 + (i % 5) * 90, 295 + Math.floor(i / 5) * 72, .5, 0, () => { g.globalAlpha = i < (n ? (entregas - 1) % 10 + 1 : 0) ? 1 : .15; ci(0, 0, 58, '#e2a251', INK, 8); ci(0, 0, 46, '#ffd766'); [[-18, -12], [18, -8], [0, 20]].forEach(q => ci(q[0], q[1], 12, '#c23a2e')); g.globalAlpha = 1; });
     at(640, 540, 1 + Math.sin(T * 5) * .05, 0, () => { ci(0, 6, 108, '#2c7a31'); ci(0, 0, 108, '#4caf50', INK, 8); telefone(0, 4, .52); }); text('MAIS UMA PIZZA!', 640, 680, 38, '#fff', { stroke: INK, lw: 10 });
   },

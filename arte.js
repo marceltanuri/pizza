@@ -105,19 +105,21 @@ function ing(k, x, y, s = 1, rot = 0) { at(x, y, s, rot, () => ING[k].icone()); 
 function pedaco(k, x, y, s = 1, rot = 0) { at(x, y, s, rot, () => ING[k].pedaco()); }
 
 // ---------- Personagens: origem nos pés, ~300px de altura ----------
-// Nomes: link com #Nome1,Nome2 (fica salvo no aparelho) ou arquivo local nomes.js
+// Nomes: link com #Nome1,Nome2,Nome3 (dois ou três; fica salvo no aparelho) ou arquivo local nomes.js
 const NOMES = (() => {
   let n = window.NOMES_LOCAIS || null;
   try { n = JSON.parse(localStorage.getItem('pizza.nomes')) || n; } catch (e) {}
   try {
     const q = decodeURIComponent(location.hash.slice(1)).split(',').map(s => s.trim().slice(0, 12)).filter(Boolean);
-    if (q.length === 2) { n = q; localStorage.setItem('pizza.nomes', JSON.stringify(q)); }
+    if (q.length === 2 || q.length === 3) { n = q; localStorage.setItem('pizza.nomes', JSON.stringify(q)); }
   } catch (e) {}
-  return Array.isArray(n) && n.length === 2 ? n.map(String) : ['Jogador 1', 'Jogador 2'];
+  return Array.isArray(n) && (n.length === 2 || n.length === 3) ? n.map(String) : ['Jogador 1', 'Jogador 2', 'Jogador 3'];
 })();
+const JOGADORES = ['p1', 'p2', 'p3'].slice(0, NOMES.length);
 const GENTE = {
   p1: { nome: NOMES[0], pele: '#f6c9a0', cabelo: '#7a4a2b', roupa: '#3d8fe0', chef: 1, cab: 'curto' },
   p2: { nome: NOMES[1], pele: '#f6c9a0', cabelo: '#8a5430', roupa: '#ff7fa8', chef: 1, cab: 'cachos', baby: 1 },
+  p3: { nome: NOMES[2], pele: '#f6c9a0', cabelo: '#3b2a26', roupa: '#43b36b', chef: 1, cab: 'curto' },
   vovoa: { nome: 'Vovó', fala: 'Aqui é a vovó!', pele: '#f3c39b', cabelo: '#e6e3ea', roupa: '#9a6fd0', cab: 'coque', oculos: 1 },
   vovoo: { nome: 'Vovô', fala: 'Aqui é o vovô!', pele: '#eab98d', cabelo: '#e6e3ea', roupa: '#4f9d69', cab: 'careca', oculos: 1, bigode: 1 },
   dino: { nome: 'Dino', fala: 'Aqui é o dinossauro! Roar!', pele: '#7fce6b', roupa: '#7fce6b', bicho: 'dino' },
