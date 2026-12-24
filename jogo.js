@@ -3,7 +3,7 @@
 let AC = null, saida = null, mudo = false;
 function ligaSom() {
   try {
-    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); saida = AC.createGain(); saida.gain.value = mudo ? 0 : 1; saida.connect(AC.destination); }
+    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); saida = AC.createGain(); saida.gain.value = mudo ? 0 : 1; saida.connect(AC.destination); setTimeout(() => { fazPalmas(1.1); fazPalmas(2.8); }, 300); }
     if (AC.state !== 'running') AC.resume();
   } catch (e) { AC = null; }
 }
@@ -46,6 +46,38 @@ const som = {
   rugido: () => { nota(150, .7, { tipo: 'sawtooth', ate: 75, vol: .14 }); chiado(.6, 420, .4); },
   quac: () => { nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08 }); nota(480, .12, { tipo: 'sawtooth', ate: 330, vol: .08, em: .16 }); },
 };
+// ---------- Recompensa: sons que crescem com cada acerto ----------
+const ESCALA = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568]; // pentatônica: sempre soa bem
+const sino = (f, em = 0, vol = .15) => { nota(f, .5, { em, vol }); nota(f * 2, .3, { em, vol: vol * .45 }); nota(f * 3, .16, { em, vol: vol * .2 }); };
+let serie = 0;
+const palmasProntas = {}; // calculadas uma vez só, para não travar a animação
+function fazPalmas(dur) {
+  if (palmasProntas[dur]) return palmasProntas[dur];
+  const n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(2, n, AC.sampleRate), gente = 26;
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c);
+    for (let q = 0; q < gente; q++) { const ritmo = rnd(.13, .21), forca = rnd(.3, 1);
+      for (let e = rnd(0, .18); e < dur; e += ritmo * rnd(.85, 1.15)) { const i0 = Math.floor(e * AC.sampleRate), env = Math.min(1, e / .15) * Math.min(1, (dur - e) / (dur * .5)); for (let i = 0; i < 520 && i0 + i < n; i++) d[i0 + i] += (Math.random() * 2 - 1) * Math.exp(-i / 95) * forca * env * .3; } } }
+  return palmasProntas[dur] = b;
+}
+function palmas(dur, vol) {
+  if (!AC || AC.state !== 'running') return;
+  const f = AC.createBufferSource(), a = AC.createBiquadFilter(), v = AC.createGain(); f.buffer = fazPalmas(dur); a.type = 'bandpass'; a.frequency.value = 1500; a.Q.value = .6; v.gain.value = vol * 2; f.connect(a).connect(v).connect(saida); f.start();
+}
+const brilho = (em = 0) => { for (let i = 0; i < 9; i++) nota(1600 + i * 230 + rnd(-60, 60), .16, { em: em + i * .035, vol: .045 }); };
+Object.assign(som, {
+  acerto: () => { const i = Math.min(serie++, ESCALA.length - 1); sino(ESCALA[i]); sino(ESCALA[i] * 1.5, .08, .1); if (serie > 2) brilho(.14); },
+  moeda: () => { nota(988, .09, { tipo: 'square', vol: .05 }); nota(1319, .35, { em: .08, tipo: 'square', vol: .05 }); brilho(.1); },
+  etapa: () => { [523, 659, 784, 1047].forEach((f, i) => sino(f, i * .09)); brilho(.34); palmas(1.1, .2); },
+  vitoria: () => { [[523, 0, .14], [523, .15, .14], [523, .3, .14], [698, .45, .4], [659, .85, .16], [698, 1, .16], [1047, 1.15, .8]].forEach(([f, em, d]) => { nota(f, d, { em, tipo: 'sawtooth', vol: .07 }); nota(f * .75, d, { em, tipo: 'triangle', vol: .12 }); nota(f * 1.26, d, { em, tipo: 'triangle', vol: .1 }); }); brilho(1.2); brilho(1.5); palmas(2.8, .34); },
+});
+// comemora uma etapa vencida: som, estrelas e, quando ninguém vai falar em seguida, uma frase de incentivo
+const ELOGIOS = [['Uhuuu! Arrasou!', 'ARRASOU!'], ['Êêê! Muito bem!', 'MUITO BEM!'], ['Isso aí! Mandou bem!', 'MANDOU BEM!'], ['Uau! Que incrível!', 'QUE INCRÍVEL!'], ['Boa! Você conseguiu!', 'VOCÊ CONSEGUIU!'], ['Uau! Ficou lindo!', 'FICOU LINDO!'], ['Você é fera!', 'VOCÊ É FERA!'], ['Que legal! Continua assim!', 'CONTINUA ASSIM!']];
+let elogioN = Math.floor(rnd(0, 8));
+function comemora(x, y, elogia) {
+  som.etapa(); festaCores(x, y, 45); serie = 0;
+  const [t, c] = ELOGIOS[elogioN++ % ELOGIOS.length]; if (elogia && window.VOZES && VOZES[chave('n', t)]) { fala(t, c); return 2.4; }
+  return 0;
+}
 // melodia simples: só toca se as músicas não carregarem
 const MEL = [523, 0, 659, 784, 0, 659, 880, 784, 0, 659, 587, 0, 523, 587, 659, 0, 698, 0, 880, 1047, 0, 880, 784, 659, 0, 587, 659, 587, 523, 0, 0, 0];
 const BAI = [131, 131, 175, 131, 175, 131, 196, 131];
@@ -135,6 +167,7 @@ function vai(nome, arg) {
   trans = { k: 0, nome, arg, meio: false };
 }
 function entra(nome, arg) {
+  serie = 0;
   tweens = []; timers = []; parts = []; legenda = ''; ocioso = 0; ponteiro.baixo = false;
   cena = Object.create(CENAS[nome]); cena.nome = nome; cena.entra && cena.entra(arg);
 }
@@ -305,8 +338,8 @@ CENAS.mercado = {
       i.mao = false;
       if (!this.lista.includes(i.k)) { i.volta = true; som.nao(); fala(Mai(ING[i.k].nome) + ' não está na lista!', 'ESSE NÃO ESTÁ NA LISTA'); anima(i, { x: i.cx, y: i.cy, s: 1.15 }, .35, () => { i.volta = false; i.w = .5; }); return; }
       i.pego = true; fala(`Peguei ${['farinha', 'calabresa', 'azeitona'].includes(i.k) ? 'a' : 'o'} ${ING[i.k].nome}!`, ING[i.k].nome.toUpperCase());
-      const longe = i.x < 860; anima(i, { x: 1070, y: 530, s: .8 }, longe ? .55 : .25, () => { i.chegou = true; som.plim(); faisca(1070, 520, 10, CORES); if (this.lista.every(k => this.itens.find(q => q.k === k).chegou)) depois(.9, () => this.caixa()); }, suave, longe ? 160 : 0);
-    } else if (this.pagar) { this.pago = true; anima(this.cartao, { x: 835, y: 560 }, .35, () => { som.plim(); festaCores(835, 560); fala('Pago! Agora vamos cozinhar!', 'OBA! VAMOS COZINHAR!'); depois(1.9, () => vai('cozinha')); }); }
+      const longe = i.x < 860; anima(i, { x: 1070, y: 530, s: .8 }, longe ? .55 : .25, () => { i.chegou = true; som.acerto(); faisca(1070, 520, 14, CORES, { tipo: 'estrela' }); if (this.lista.every(k => this.itens.find(q => q.k === k).chegou)) depois(.9, () => depois(comemora(1070, 480, true), () => this.caixa())); }, suave, longe ? 160 : 0);
+    } else if (this.pagar) { this.pago = true; anima(this.cartao, { x: 835, y: 560 }, .35, () => { som.moeda(); festaCores(835, 560); fala('Pago! Agora vamos cozinhar!', 'OBA! VAMOS COZINHAR!'); depois(1.9, () => vai('cozinha')); }); }
     else { i.vai = true; this.fila.filter(q => !q.vai).forEach((q, n) => anima(q, { x: 480 - n * 105 }, .25));
       anima(i, { x: 655, y: 470 }, .3, () => { som.bip(); faisca(655, 470, 8, ['#ff6b6b', '#fff']); anima(i, { x: 1070, y: 370 }, .45, () => { i.foi = true; this.saco.push(i.k); som.pop();
         if (this.saco.length === this.lista.length) { this.pagar = true; this.cartao = { x: 420, y: 630 }; fala('Agora paga com o cartão!', 'PAGA COM O CARTÃO!'); } }, suave, 170); }); }
@@ -370,13 +403,13 @@ CENAS.cozinha = {
     if (this.et === 'assando') { ci(1100, 300, 92, '#fff', INK, 8); g.beginPath(); g.moveTo(1100, 300); g.arc(1100, 300, 76, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.tempo / 5)); g.closePath(); paint('#ff8b2e'); ci(1100, 300, 10, INK); }
     gente(J.quem, 150, 690, 1.1, { t: T, bracos: this.et === 'tirar' ? 1 : .1, boca: this.et === 'tirar' ? 'aberta' : 'riso' });
   },
-  muda(et, f, c) { this.et = 'espera'; som.plim(); festaCores(PX, PY, 30); depois(1, () => { this.et = et; this.usa = false; this.cel.clear(); this.n = 0; Object.assign(this.fer, this.casaFer()); fala(f, c); }); },
+  muda(et, f, c) { this.et = 'espera'; depois(Math.max(1, comemora(PX, PY, true)), () => { this.et = et; this.usa = false; this.cel.clear(); this.n = 0; Object.assign(this.fer, this.casaFer()); fala(f, c); }); },
   amassa(x, y) { const p = J.pizza, tot = J.facil ? 5 : 7; if (this.et !== 'massa') return; this.n++; som.massa(); faisca(x, y, 8, ['#fff', '#fff6e3'], { g: 200, v: 200 }); this.sq = .12; anima(this, { sq: 0 }, .35, null, mola); anima(p, { raio: 90 + 150 * Math.min(1, this.n / tot) }, .25);
     if (this.n >= tot) { this.et = 'espera'; depois(.3, () => { p.raio = RAIO; this.muda('molho', 'Pega a concha e espalha o molho!', 'ESPALHA O MOLHO!'); }); } },
   passa(x, y, toque) {
     const dx = x - PX, dy = y - PY, d = Math.hypot(dx, dy); if (d > REC + 25) return;
     if (this.et === 'molho') { const r = J.facil ? 82 : 66; poeMolho(dx, dy, r); if (toque || Math.random() < .2) som.molho(); this.marca(dx, dy, r, .75, () => { poeMolho(0, 0, REC + 6); this.muda('queijo', 'Pega o queijo e joga na pizza!', 'JOGA O QUEIJO!'); }); }
-    if (this.et === 'queijo') { const q = toque ? 14 : 5, r = J.facil ? 82 : 66; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .75, () => { for (let i = 0; i < 60; i++) poeQueijo(...noDisco(REC - 10)); this.iCob = 0; this.et = 'espera'; som.plim(); festaCores(PX, PY, 30); depois(1, () => this.novoPote()); }); }
+    if (this.et === 'queijo') { const q = toque ? 14 : 5, r = J.facil ? 82 : 66; for (let i = 0; i < q; i++) { const [a, b] = noDisco(r); poeQueijo(dx + a, dy + b); } som.queijo(); this.marca(dx, dy, r, .75, () => { for (let i = 0; i < 60; i++) poeQueijo(...noDisco(REC - 10)); this.iCob = 0; this.et = 'espera'; depois(Math.max(1, comemora(PX, PY, true)), () => this.novoPote()); }); }
   },
   marca(dx, dy, r, alvo, fim) { let tot = 0; for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) { if (Math.hypot(x, y) > REC - 15) continue; tot++; if (dist(x, y, dx, dy) < r) this.cel.add(x + '|' + y); } if (this.cel.size >= tot * alvo) fim(); },
   faltando() { let m = null, md = -1; for (let x = -180; x <= 180; x += 40) for (let y = -180; y <= 180; y += 40) if (Math.hypot(x, y) <= REC - 15 && !this.cel.has(x + '|' + y)) { const d = Math.min(...[...this.cel].map(c => { const [a, b] = c.split('|'); return dist(x, y, a, b); }), 300 - Math.hypot(x, y)); if (d > md) { md = d; m = { x: PX + x, y: PY + y }; } } return m || { x: PX, y: PY }; },
@@ -398,8 +431,8 @@ CENAS.cozinha = {
     if (d > 262) { v = v || { x: 0, y: 0 }; dx = v.x; dy = v.y; } else if (d > 168) { dx *= 168 / d; dy *= 168 / d; }
     const w = { k: this.k, x: q.x, y: q.y, r: q.r, s: 1.9 }; this.voa.push(w);
     anima(w, { x: PX + dx, y: PY + dy, s: 1.1 }, d > 262 ? .35 : .15, () => { this.voa.splice(this.voa.indexOf(w), 1); J.pizza.cob.push({ k: w.k, x: dx, y: dy, r: w.r, s: 1 }); som.pop(); faisca(PX + dx, PY + dy, 6, CORES, { tipo: 'estrela', v: 180 });
-      if (--this.falta === 0) { som.plim(); festaCores(PX, PY, 26); this.et = 'espera'; this.iCob++;
-        depois(1, () => { if (this.iCob < J.pedido.cob.length) this.novoPote(); else { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; fala('Coloca a pizza no forno!', 'COLOCA NO FORNO!'); } }); } });
+      if (--this.falta === 0) { som.acerto(); festaCores(PX, PY, 26); this.et = 'espera'; this.iCob++;
+        depois(1, () => { if (this.iCob < J.pedido.cob.length) this.novoPote(); else { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; fala('Agora... no forno!', 'COLOCA NO FORNO!'); } }); } });
   },
   toque(x, y) {
     const et = this.et; this.ix = x; this.iy = y; this.mexeu = false;
@@ -413,8 +446,8 @@ CENAS.cozinha = {
     }
     if (et === 'forno' && !this.indo && y > 250) { this.indo = true; som.pop(); anima(this.p, { y: 500, s: .8, f: .375 }, .7, () => { this.et = 'assando'; this.tempo = 0; fala('Está assando! Que cheirinho bom!', 'ASSANDO... QUE CHEIRINHO!'); }); }
     if (et === 'tirar' && x > 300 && x < 980) { som.plim(); this.et = 'cortar'; this.ct = { on: false, k: 0 }; this.p = { x: PX, y: PY, s: 1 }; festaCores(PX, PY); fala('Agora corta a pizza!', 'CORTA A PIZZA!'); }
-    if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { som.plim(); festaCores(PX, PY); depois(1, () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda a pizza na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
-    if (et === 'caixa') { const k = this.cx; if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { som.festa(); festaCores(PX, 400, 40); fala('Prontinho! Vamos entregar a pizza!', 'VAMOS ENTREGAR!'); depois(2.6, () => vai('moto')); }); }); }
+    if (et === 'cortar' && !this.ct.on && J.pizza.cortes < 3 && x > 300) { const c = this.ct; c.on = true; c.k = -1; som.corta(); anima(c, { k: 1 }, .45, () => { c.on = false; J.pizza.cortes++; if (J.pizza.cortes === 3) { depois(Math.max(1, comemora(PX, PY, true)), () => { this.et = 'caixa'; this.cx = { ab: 1, py: 250, ps: .8, dentro: 0 }; fala('Guarda a pizza na caixa!', 'GUARDA NA CAIXA!'); }); } }); }
+    if (et === 'caixa') { const k = this.cx; if (k.go) return; k.go = true; anima(k, { py: 440, ps: .5 }, .5, () => { k.dentro = 1; som.pop(); anima(k, { ab: 0 }, .5, () => { som.vitoria(); festaCores(PX, 400, 60); fala('Prontinho! Vamos entregar a pizza!', 'VAMOS ENTREGAR!'); depois(2.6, () => vai('moto')); }); }); }
   },
   arrasta(x, y) {
     if (dist(x, y, this.ix, this.iy) > 28) this.mexeu = true;
@@ -465,17 +498,17 @@ CENAS.moto = {
     if (this.h > 0 || this.vh > 0) { this.h += this.vh * dt; this.vh -= 2000 * dt; this.h = Math.min(this.h, 400); if (this.h <= 0) { this.h = 0; this.vh = 0; this.saltos = 0; som.massa(); faisca(this.px, CHAO, 8, ['#fff', '#cfc9c0'], { v: 170, sobe: 20 }); } }
     this.mt -= dt; if (this.mt < 0 && !this.chegou && !this.sobe && this.h === 0 && !aula) { this.mt = this.anda() ? .24 : .13; this.anda() ? som.passo() : som.motor(); if (!this.anda()) faisca(this.px - 130, CHAO - 20, 1, ['rgba(255,255,255,.8)'], { g: -60, v: 70, r: 12, vida: .7 }); }
     // encontro com o dinossauro
-    if (this.meio > 0 && !this.dino && !this.sobe && this.d >= this.meio && this.h === 0) { this.d = this.meio; this.v = 0; this.sobe = { k: 0 }; const nb = { dino: 'dinossauro', leao: 'leão', tubarao: 'tubarão', dragao: 'dragão' }[this.bicho]; som.rugido(); fala(`Oba! Sobe no ${nb}!`, `SOBE NO ${nb.toUpperCase()}!`);
+    if (this.meio > 0 && !this.dino && !this.sobe && this.d >= this.meio && this.h === 0) { this.d = this.meio; this.v = 0; this.sobe = { k: 0 }; const nb = { dino: 'dinossauro', leao: 'leão', tubarao: 'tubarão', dragao: 'dragão' }[this.bicho]; som.rugido(); fala(this.bicho === 'dragao' ? 'Oba! Vamos lá!' : `Oba! Sobe no ${nb}!`, `SOBE NO ${nb.toUpperCase()}!`);
       anima(this.sobe, { k: 1 }, 1.1, () => { this.sobe = null; this.dino = true; this.px = 560; som.plim(); festaCores(560, 420, 40); anima(this, { px: 300 }, 2.2); }); }
     this.obj.forEach(o => {
       const x = o.x - this.d; if (o.fuga) { o.fy = (o.fy || 0) - dt * 420; o.x += dt * 260; return; } if (o.ok) return;
-      if (o.t === 'estrela') { if (Math.abs(x - this.px) < 95 && Math.abs(o.h - this.h - 95) < 125) { o.ok = true; J.estrelas++; som.estrela(); faisca(x, CHAO - o.h, 9, ['#ffd23c', '#fff3a8'], { tipo: 'estrela' }); } return; }
+      if (o.t === 'estrela') { if (Math.abs(x - this.px) < 95 && Math.abs(o.h - this.h - 95) < 125) { o.ok = true; J.estrelas++; som.moeda(); faisca(x, CHAO - o.h, 9, ['#ffd23c', '#fff3a8'], { tipo: 'estrela' }); } return; }
       if (o.t === 'pato' && x - this.px < 60 && x > this.px - 60 && this.h > 55) { o.ok = o.fuga = true; som.quac(); return; }
       if (Math.abs(x - this.px) > 60 || this.h > 55) return; o.ok = true;
       if (o.t === 'pato') { o.fuga = true; som.quac(); return; }
       this.tr = .7; som.bate(); if (o.t === 'poca') faisca(x, CHAO, 22, ['#6cc4f0', '#bfe8ff'], { sobe: 260 }); else { o.voa = 0; anima(o, { voa: 1 }, .8); }
     });
-    if (falta < 12 && !this.chegou && this.h === 0) { this.chegou = true; this.d = this.fim; som.festa(); festaCores(700, 350, 40); fala(J.pedido.dest === 'casa' ? 'Chegamos na casa!' : 'Chegamos no shopping!', 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
+    if (falta < 12 && !this.chegou && this.h === 0) { this.chegou = true; this.d = this.fim; som.vitoria(); festaCores(700, 350, 60); fala(J.pedido.dest === 'casa' ? 'Chegamos na casa!' : 'Chegamos no shopping!', 'CHEGAMOS!'); depois(2, () => vai(J.pedido.dest)); }
     if (this.d > this.fim) this.d = this.fim;
   },
   anda() { return this.dino || MONTARIAS.includes(this.veic); },
@@ -520,7 +553,7 @@ CENAS.moto = {
 
 // ===== ENTREGA EM CASA =====
 function entregue(c, x, y) { // festa comum às duas entregas
-  c.deu = true; som.festa(); festaCores(x, y, 40); faisca(x, y - 60, 14, ['#ff5c7a'], { tipo: 'coracao', g: -80 });
+  c.deu = true; som.vitoria(); festaCores(x, y, 60); faisca(x, y - 60, 14, ['#ff5c7a'], { tipo: 'coracao', g: -80 });
   entregas++; try { localStorage.setItem('pizza.entregas', entregas); } catch (e) {}
   fala('Oba! Minha pizza! Muito ' + (J.pedido.cli === 'vovoa' ? 'obrigada' : 'obrigado') + '! Vem comer comigo!', 'OBA! VEM COMER COMIGO!', J.pedido.cli); depois(4, () => vai('comer'));
 }
@@ -619,7 +652,7 @@ CENAS.comer = {
 
 // ===== FESTA =====
 CENAS.festa = {
-  entra() { som.festa(); this.c = 0; this.r = -1; fala(comNome('Parabéns', GENTE[J.quem].nome, 'Você é demais!'), 'PARABÉNS!'); },
+  entra() { som.vitoria(); this.c = 0; this.r = -1; fala(comNome('Parabéns', GENTE[J.quem].nome, 'Você é demais!'), 'PARABÉNS!'); },
   passo(dt) { this.r += dt; if (this.r > 3.4) { this.r = 1.3; } else if (this.r > 1.3 && this.r < 1.3 + dt) som.toca(); if (this.r > 2) this.r = -2; this.c -= dt; if (this.c < 0) { this.c = .25; faisca(rnd(0, W), -10, 5, CORES, { sobe: -80, g: 220, vida: 3, v: 160 }); } },
   desenha() {
     rr(-M, -M, W + 2 * M, H + 2 * M, 0, '#8e5bd0'); at(640, 380, 1, T * .15, () => { for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1700, i * TAU / 12, (i + .5) * TAU / 12); g.closePath(); paint('#9d6cdc'); } });

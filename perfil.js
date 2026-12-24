@@ -217,7 +217,7 @@ CENAS.criar = {
   },
   toque(x, y) {
     const f = this.f;
-    if (perto(x, y, 1190, 640, 60)) { salvaPerfis(); som.festa(); festaCores(250, 400, 40); this.pulo = 1.4; trava = 1.5; fala('Ficou demais!', 'FICOU DEMAIS!'); depois(1.5, () => vai('inicio')); return; }
+    if (perto(x, y, 1190, 640, 60)) { salvaPerfis(); som.vitoria(); festaCores(250, 400, 40); this.pulo = 1.4; trava = 1.5; fala('Ficou demais!', 'FICOU DEMAIS!'); depois(1.5, () => vai('inicio')); return; }
     if (perto(x, y, 1070, 640, 56)) { ['avatar', 'pele', 'cab', 'cabelo', 'oculos', 'roupaTipo', 'roupa', 'chapeu', 'vTipo', 'vCor', 'adesivo'].forEach(k => f[k] = pick(OPC[k])); if (Math.random() < .6) f.vTipo = pick(MONTARIAS); if (f.avatar !== 'crianca') f.pelo = pick(OPC.pelo); fala('Que surpresa legal!', 'SURPRESA!'); this.mudou(); return; }
     if (y > 92 && y < 198 && x > 495) { const a = clamp(Math.floor((x - 500) / 190), 0, 3); if (a !== this.aba) { this.aba = a; som.pop(); fala(ABAS[a].fala, ABAS[a].leg); } return; }
     if (x < 480) { this.pulo = .7; som.pop(); if (this.aba === 3) COR_DE[f.vTipo] ? som.rugido() : som.buzina(); return; }

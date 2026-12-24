@@ -1,11 +1,12 @@
 """Monta vozes.js e musicas.js a partir das gravações feitas no Suno.
 
 Cada gravação tem várias falas em sequência, na ordem de roteiros(); aqui ela é transcrita, alinhada ao roteiro e recortada.
-Depois de uns 2 minutos a voz do Suno se desmancha: por isso a narradora é gravada em trechos curtos, e do segundo em diante
-são extensões ("extend") do primeiro, para manter a mesma voz. Para ver os roteiros: python montar_audio.py
+O narrador é um arquivo só, feito em trechos de até 1 minuto (depois de uns 2 a voz do Suno se desmancha): cada trecho é uma
+extensão ("extend") do anterior, para manter a voz, e no fim o Suno junta tudo. Estilo: youtuber infantil, alto e empolgado;
+palavras como "calma" e "voz de perto" viram sussurro. Para ver os roteiros: python montar_audio.py
 
 pip install faster-whisper    (e ffmpeg instalado)
-python montar_audio.py pasta    (com narradora1.mp3 a narradora6.mp3, vovoa.mp3, vovoa2.mp3, vovoo.mp3, vovoo2.mp3, dino.mp3, gato.mp3, gato2.mp3, leao.mp3, dragao.mp3, tema.mp3, cozinha.mp3, moto.mp3 e festa.mp3)
+python montar_audio.py pasta    (com narrador.mp3, vovoa.mp3, vovoa2.mp3, vovoo.mp3, vovoo2.mp3, dino.mp3, gato.mp3, gato2.mp3, leao.mp3, dragao.mp3, tema.mp3, cozinha.mp3, moto.mp3 e festa.mp3)
 """
 import base64, difflib, json, re, subprocess, sys, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -24,18 +25,24 @@ dito = lambda n: SOM_SUNO.get(n, n)
 def roteiros():
     """{gravação: (personagem, falas na ordem)}. Os nomes são gravados sem o final da frase, que é igual para todos."""
     todas = [(v, t) for _, v, t, _ in lista() if not re.match(r'(Oi|Parabéns), ', t)]
-    n = [t for v, t in todas if v == 'n']; k = next(i for i, t in enumerate(n) if 'não está na lista' in t)
-    r = {'narradora1': ('n', n[:k]), 'narradora2': ('n', n[k:])}
-    nomes = list(dict.fromkeys(dito(x) for x in NOMES)); m = -(-len(nomes) // 3)
-    for i in range(3):
-        r[f'narradora{i + 3}'] = ('n', [f'{a}, {x}!' for x in nomes[i * m:(i + 1) * m] for a in ('Oi', 'Parabéns')])
+    n = [t for v, t in todas if v == 'n']; k = next(i for i, t in enumerate(n) if t.startswith('Peguei'))
+    elogio = n.index('Uhuuu! Arrasou!'); falas, elogios, itens = n[:elogio], n[elogio:k], n[k:]
+    nomes = list(dict.fromkeys(dito(x) for x in NOMES)); fora = ('Agora... no forno!', 'Oba! Vamos lá!', 'Oi, Guilherme!') # montadas com pedaços: ver EMENDAS
+    # o começo foi gravado duas vezes; vale a segunda, que saiu mais clara
+    t = falas[:8] + elogios[:5] + falas[8:] + itens + [f'{a}, {x}!' for x in nomes for a in ('Oi', 'Parabéns')] + falas[:12] + elogios[:5] + ['Uau! Ficou lindo!', 'Eba! Mais um!', 'Você é fera!', 'Que legal! Continua assim!']
+    r = {'narrador': ('n', [x for x in t if x not in fora])}
     r |= {q: (q, [t for v, t in todas if v == q]) for q in OI}
     # retoques: falas regravadas com mais calma (extensões da gravação original); valem no lugar das primeiras
-    r['narradora6'] = ('n', [t for t in n if t.startswith('Peguei')] + ['Pega a concha e espalha o molho!', 'Está assando! Que cheirinho bom!',
-                       'Chegamos no shopping!', 'Que pizza gostosa!', 'Ops! Que barriga cheia!', 'Agora escolhe a roupa!', 'Que surpresa legal!'])
     for q, k in (('vovoa', 7), ('vovoo', 7), ('gato', 8)):
         r[q + '2'] = (q, (['Traz a pizza na minha casa!'] if q == 'gato' else []) + r[q][1][k:])
     return r
+
+# falas que faltaram na gravação do narrador, montadas com pedaços de outras (tempos em segundos)
+EMENDAS = {
+    'Agora... no forno!': [(324.5, 324.98), (33.93, 34.98)],
+    'Oba! Vamos lá!': [(50.76, 51.1), (43.46, 44.1)],
+    'Oi, Guilherme!': [(197.24, 197.5), (196.49, 197.22)],
+}
 
 def palavras(t):
     t = unicodedata.normalize('NFD', t.lower()); return re.findall(r'[a-z]+', ''.join(c for c in t if not unicodedata.combining(c)))
@@ -86,12 +93,15 @@ def recortes(q, falas, pasta):
         t = e[int(ini * 100):int(fim * 100)]; vivo = np.flatnonzero(t > max(.012, t.max() * .06))
         if len(vivo): ini, fim = max(ini, ini + vivo[0] / 100 - .05), min(fim, ini + vivo[-1] / 100 + .12)
         r[falas[i]] = (round(ini, 3), round(fim, 3))
+    # tempos exatos ({fala: [início, fim]}), quando existem: o Suno informa os de cada palavra ("lyrics alignment")
+    certos = pasta / f'{q}.tempos.json'
+    if certos.exists(): r |= {f: (a or r[f][0], b or r[f][1]) for f, (a, b) in json.loads(certos.read_text()).items()}
     return r
 
 def mp3(pasta, pedacos, saida):
     """Junta os pedaços, com entrada e saída suaves, e iguala o volume."""
-    fontes = [x for g, _, _ in pedacos for x in ('-i', str(pasta / f'{g}.mp3'))]
-    f = ''.join(f'[{i}]aresample=48000,aformat=channel_layouts=mono,atrim={a}:{b},asetpts=N/SR/TB,afade=in:d=0.02,afade=out:st={max(0, b - a - .05):.3f}:d=0.05,apad=pad_dur=0.06[p{i}];' for i, (_, a, b) in enumerate(pedacos))
+    fontes = [x for g, a, b in pedacos for x in ('-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-i', str(pasta / 'falas' / f'{g}.wav'))]
+    f = ''.join(f'[{i}]asetpts=N/SR/TB,afade=in:d=0.02,afade=out:st={max(0, b - a - .05):.3f}:d=0.05,apad=pad_dur=0.06[p{i}];' for i, (_, a, b) in enumerate(pedacos))
     f += ''.join(f'[p{i}]' for i in range(len(pedacos))) + f'concat=n={len(pedacos)}:v=0:a=1,highpass=f=70'
     m = subprocess.run(['ffmpeg', '-hide_banner', *fontes, '-filter_complex', f + ',apad=whole_dur=3.2,ebur128=peak=true[o]', '-map', '[o]', '-f', 'null', '-'], capture_output=True, text=True).stderr
     vol, pico = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', m)[-1]), float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', m)[-1])
@@ -107,14 +117,17 @@ if __name__ == '__main__':
     if len(sys.argv) < 2: sys.exit('\n\n'.join(f'== {g} ==\n' + '\n\n'.join(f) for g, (_, f) in roteiros().items()))
     pasta = Path(sys.argv[1]); tmp = pasta / 'falas'; tmp.mkdir(exist_ok=True); cortes, narra = {}, {}
     for g, (q, falas) in roteiros().items():
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(pasta / f'{g}.mp3'), '-vn', '-ac', '1', '-ar', '48000', str(tmp / f'{g}.wav')], check=True) # inteiro uma vez só: cortar do mp3 é lento
         r = recortes(g, falas, pasta)
-        if q == 'n': narra |= {t: (g, *p) for t, p in r.items()}
+        if q == 'n':
+            narra |= {t: [(g, *p)] for t, p in r.items()} | {t: [(g, *p) for p in e] for t, e in EMENDAS.items()}
+            cortes |= {f'n:{t}': e for t, e in narra.items() if t in EMENDAS and not t.startswith('Oi, ')}
         cortes |= {f'{q}:{t}': [(g, *p)] for t, p in r.items() if not re.match(r'(Oi|Parabéns), ', t)}
     tarefas = list(cortes.items())
     for oi, fim, prim in (('Oi', FIM_OI, 'vamos'), ('Parabéns', FIM_PARABENS, 'voce')):
         # o final comum sai da frase sem nome, a partir da segunda exclamação
-        g, a, b = narra[f'{oi}! {fim}']; c = next(x[0] for x in transcreve(pasta / f'{g}.mp3') if x[0] > a and palavras(x[2])[:1] == [prim]) - .06
-        tarefas += [(f'n:{oi}, {n}! {fim}', [narra[f'{oi}, {dito(n)}!'], (g, round(c, 3), b)]) for n in NOMES if f'{oi}, {dito(n)}!' in narra]
+        g, a, b = narra[f'{oi}! {fim}'][0]; c = next(x[0] for x in transcreve(pasta / f'{g}.mp3') if x[0] > a and palavras(x[2])[:1] == [prim]) - .06
+        tarefas += [(f'n:{oi}, {n}! {fim}', narra[f'{oi}, {dito(n)}!'] + [(g, round(c, 3), b)]) for n in NOMES if f'{oi}, {dito(n)}!' in narra]
     arq = lambda i: tmp / f'{i:03}.mp3'
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda x: mp3(pasta, x[1][1], arq(x[0])), enumerate(tarefas)))
