@@ -26,21 +26,25 @@ cv.addEventListener('pointerup', e => {
 });
 
 // ---------- Área dos pais (segurar a engrenagem) ----------
-const pais = document.getElementById('pais'), campos = [...pais.querySelectorAll('input')];
+const pais = document.getElementById('pais'), campoVoz = document.getElementById('voz'), campos = [...pais.querySelectorAll('input')];
 function abrePais() {
   calaVoz(); campos.forEach((c, i) => { c.value = NOMES[i] && !/^Jogador \d$/.test(NOMES[i]) ? NOMES[i] : ''; });
-  document.getElementById('instalar').hidden = !convite;
+  campoVoz.value = narracao; document.getElementById('instalar').hidden = !convite;
   document.getElementById('como').textContent = instalado ? 'O jogo já está instalado como app.'
     : iOS ? 'Para tirar a barra do navegador: no Safari, toque em Compartilhar → Adicionar à Tela de Início, e abra sempre pelo ícone.'
     : convite ? 'Instale para abrir pelo ícone, sem a barra do navegador:' : 'Para tirar a barra do navegador: no menu do Chrome, toque em Instalar app (ou Adicionar à tela inicial), e abra sempre pelo ícone.';
   pais.hidden = false;
 }
 document.getElementById('instalar').onclick = () => { if (convite) { convite.prompt(); convite = null; document.getElementById('instalar').hidden = true; } };
-document.getElementById('fechar').onclick = () => { pais.hidden = true; };
+// ao trocar a voz, toca uma amostra; só vale de vez ao salvar
+const salva = () => { try { return localStorage.getItem('pizza.voz') === 'narrador' ? 'narrador' : 'apresentadora'; } catch (_) { return 'apresentadora'; } };
+const amostra = () => { if (!pais.hidden) fala('Oi! Vamos fazer pizza!', ''); };
+campoVoz.onchange = () => { ligaSom(); calaVoz(); narracao = campoVoz.value; if (narracao === 'narrador') trazNarrador(() => { if (narracao === 'narrador') amostra(); }); else amostra(); };
+document.getElementById('fechar').onclick = () => { calaVoz(); narracao = salva(); pais.hidden = true; };
 pais.querySelector('form').onsubmit = e => {
   e.preventDefault(); const v = campos.map(c => c.value.trim().slice(0, 12));
   const n = [v[0] || 'Jogador 1', v[1] || 'Jogador 2']; if (v[2]) n.push(v[2]);
-  try { localStorage.setItem('pizza.nomes', JSON.stringify(n)); } catch (_) {}
+  try { localStorage.setItem('pizza.nomes', JSON.stringify(n)); localStorage.setItem('pizza.voz', campoVoz.value); } catch (_) {}
   location.reload();
 };
 

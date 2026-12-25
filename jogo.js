@@ -71,12 +71,13 @@ Object.assign(som, {
   vitoria: () => { [[523, 0, .14], [523, .15, .14], [523, .3, .14], [698, .45, .4], [659, .85, .16], [698, 1, .16], [1047, 1.15, .8]].forEach(([f, em, d]) => { nota(f, d, { em, tipo: 'sawtooth', vol: .07 }); nota(f * .75, d, { em, tipo: 'triangle', vol: .12 }); nota(f * 1.26, d, { em, tipo: 'triangle', vol: .1 }); }); brilho(1.2); brilho(1.5); palmas(2.8, .34); },
 });
 // comemora uma etapa vencida: som, estrelas e, quando ninguém vai falar em seguida, uma frase de incentivo
-const ELOGIOS = [['Uhuuu! Arrasou!', 'ARRASOU!'], ['Êêê! Muito bem!', 'MUITO BEM!'], ['Isso aí! Mandou bem!', 'MANDOU BEM!'], ['Uau! Que incrível!', 'QUE INCRÍVEL!'], ['Boa! Você conseguiu!', 'VOCÊ CONSEGUIU!'], ['Uau! Ficou lindo!', 'FICOU LINDO!'], ['Você é fera!', 'VOCÊ É FERA!'], ['Que legal! Continua assim!', 'CONTINUA ASSIM!']];
+const ELOGIOS = [['Uhuuu! Arrasou!', 'ARRASOU!'], ['Êêê! Muito bem!', 'MUITO BEM!'], ['Isso aí! Mandou bem!', 'MANDOU BEM!'], ['Uau! Que incrível!', 'QUE INCRÍVEL!'], ['Boa! Você conseguiu!', 'VOCÊ CONSEGUIU!'], ['Uau! Ficou lindo!', 'FICOU LINDO!'], ['Você é fera!', 'VOCÊ É FERA!'], ['Que legal! Continua assim!', 'CONTINUA ASSIM!'],
+  ['Ficou demais!', 'FICOU DEMAIS!'], ['Parabéns! Você é demais!', 'VOCÊ É DEMAIS!'], ['Está muito bom!', 'MUITO BOM!']]; // a apresentadora só tem estes três
 let elogioN = Math.floor(rnd(0, 8));
 function comemora(x, y, elogia) {
   som.etapa(); festaCores(x, y, 45); serie = 0;
-  const [t, c] = ELOGIOS[elogioN++ % ELOGIOS.length]; if (elogia && window.VOZES && VOZES[chave('n', t)]) { fala(t, c); return 2.4; }
-  return 0;
+  const tem = elogia ? ELOGIOS.filter(([t]) => gravada(chave('n', t))) : []; if (!tem.length) return 0;
+  const [t, c] = tem[elogioN++ % tem.length]; fala(t, c); return 2.4;
 }
 // melodia simples: só toca se as músicas não carregarem
 const MEL = [523, 0, 659, 784, 0, 659, 880, 784, 0, 659, 587, 0, 523, 587, 659, 0, 698, 0, 880, 1047, 0, 880, 784, 659, 0, 587, 659, 587, 523, 0, 0, 0];
@@ -126,14 +127,24 @@ function decodifica64(t) {
   const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
   return new Promise((ok, erro) => AC.decodeAudioData(b.buffer, ok, erro));
 }
-const decodifica = c => vozPronta[c] || (vozPronta[c] = decodifica64(VOZES[c]));
+// Narração: 'apresentadora' (padrão, em vozes.js) ou 'narrador' (animado, em narrador.js, que só é baixado se for escolhido)
+const VERSAO = new URL(document.currentScript.src).search;
+let narracao = 'apresentadora'; try { if (localStorage.getItem('pizza.voz') === 'narrador') narracao = 'narrador'; } catch (e) {}
+function trazNarrador(pronto) {
+  if (window.NARRADOR) return pronto && pronto();
+  const s = document.createElement('script'); s.src = 'narrador.js' + VERSAO; s.onload = () => pronto && pronto(); document.head.append(s);
+}
+if (narracao === 'narrador') trazNarrador();
+// gravação da fala na voz escolhida; enquanto o narrador não chega (ou se falhar), vale a apresentadora
+const gravada = c => (narracao === 'narrador' && window.NARRADOR && NARRADOR[c]) || (window.VOZES && VOZES[c]);
+const decodifica = c => { const a = gravada(c), k = (window.NARRADOR && a === NARRADOR[c] ? 'm' : '') + c; return vozPronta[k] || (vozPronta[k] = decodifica64(a)); };
 // t: uma fala ou uma lista de falas em sequência; quem: 'n' (narração) ou um cliente
 function fala(t, curta, quem = 'n') {
   const partes = [].concat(t); legenda = curta; legT = 0; calaVoz();
   if (mudo) return;
   falando = true;
   const cs = partes.map(p => chave(quem, p)), vez = vozVez;
-  if (AC && window.VOZES && cs.every(c => VOZES[c])) {
+  if (AC && cs.every(gravada)) {
     Promise.all(cs.map(decodifica)).then(bs => {
       const toca = i => { if (vez !== vozVez) return; if (i >= bs.length) { falando = false; return; } vozFonte = AC.createBufferSource(); vozFonte.buffer = bs[i]; vozFonte.connect(saida); vozFonte.onended = () => toca(i + 1); vozFonte.start(); };
       toca(0);
@@ -144,7 +155,7 @@ function falaAparelho(t) { // reserva: voz do próprio aparelho
   try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; if (voz) u.voice = voz; u.rate = .95; u.pitch = 1.1; const vez = vozVez; u.onend = u.onerror = () => { if (vez === vozVez) falando = false; }; speechSynthesis.speak(u); } catch (e) { falando = false; }
 }
 // usa a fala com o nome da criança se ela existir; senão, a fala sem nome
-const comNome = (antes, nome, depois) => { const t = `${antes}, ${nome}! ${depois}`; return window.VOZES && VOZES[chave('n', t)] ? t : `${antes}! ${depois}`; };
+const comNome = (antes, nome, depois) => { const t = `${antes}, ${nome}! ${depois}`; return gravada(chave('n', t)) ? t : `${antes}! ${depois}`; };
 const Mai = t => t[0].toUpperCase() + t.slice(1);
 
 // ---------- Motor: animações, partículas, cenas ----------
@@ -432,7 +443,7 @@ CENAS.cozinha = {
     const w = { k: this.k, x: q.x, y: q.y, r: q.r, s: 1.9 }; this.voa.push(w);
     anima(w, { x: PX + dx, y: PY + dy, s: 1.1 }, d > 262 ? .35 : .15, () => { this.voa.splice(this.voa.indexOf(w), 1); J.pizza.cob.push({ k: w.k, x: dx, y: dy, r: w.r, s: 1 }); som.pop(); faisca(PX + dx, PY + dy, 6, CORES, { tipo: 'estrela', v: 180 });
       if (--this.falta === 0) { som.acerto(); festaCores(PX, PY, 26); this.et = 'espera'; this.iCob++;
-        depois(1, () => { if (this.iCob < J.pedido.cob.length) this.novoPote(); else { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; fala('Agora... no forno!', 'COLOCA NO FORNO!'); } }); } });
+        depois(1, () => { if (this.iCob < J.pedido.cob.length) this.novoPote(); else { this.et = 'forno'; this.p = { x: 640, y: 520, s: .62, f: .75 }; fala('Coloca a pizza no forno!', 'COLOCA NO FORNO!'); } }); } });
   },
   toque(x, y) {
     const et = this.et; this.ix = x; this.iy = y; this.mexeu = false;
@@ -498,7 +509,7 @@ CENAS.moto = {
     if (this.h > 0 || this.vh > 0) { this.h += this.vh * dt; this.vh -= 2000 * dt; this.h = Math.min(this.h, 400); if (this.h <= 0) { this.h = 0; this.vh = 0; this.saltos = 0; som.massa(); faisca(this.px, CHAO, 8, ['#fff', '#cfc9c0'], { v: 170, sobe: 20 }); } }
     this.mt -= dt; if (this.mt < 0 && !this.chegou && !this.sobe && this.h === 0 && !aula) { this.mt = this.anda() ? .24 : .13; this.anda() ? som.passo() : som.motor(); if (!this.anda()) faisca(this.px - 130, CHAO - 20, 1, ['rgba(255,255,255,.8)'], { g: -60, v: 70, r: 12, vida: .7 }); }
     // encontro com o dinossauro
-    if (this.meio > 0 && !this.dino && !this.sobe && this.d >= this.meio && this.h === 0) { this.d = this.meio; this.v = 0; this.sobe = { k: 0 }; const nb = { dino: 'dinossauro', leao: 'leão', tubarao: 'tubarão', dragao: 'dragão' }[this.bicho]; som.rugido(); fala(this.bicho === 'dragao' ? 'Oba! Vamos lá!' : `Oba! Sobe no ${nb}!`, `SOBE NO ${nb.toUpperCase()}!`);
+    if (this.meio > 0 && !this.dino && !this.sobe && this.d >= this.meio && this.h === 0) { this.d = this.meio; this.v = 0; this.sobe = { k: 0 }; const nb = { dino: 'dinossauro', leao: 'leão', tubarao: 'tubarão', dragao: 'dragão' }[this.bicho]; som.rugido(); fala(`Oba! Sobe no ${nb}!`, `SOBE NO ${nb.toUpperCase()}!`);
       anima(this.sobe, { k: 1 }, 1.1, () => { this.sobe = null; this.dino = true; this.px = 560; som.plim(); festaCores(560, 420, 40); anima(this, { px: 300 }, 2.2); }); }
     this.obj.forEach(o => {
       const x = o.x - this.d; if (o.fuga) { o.fy = (o.fy || 0) - dt * 420; o.x += dt * 260; return; } if (o.ok) return;

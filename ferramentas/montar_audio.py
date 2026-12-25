@@ -1,12 +1,12 @@
-"""Monta vozes.js e musicas.js a partir das gravações feitas no Suno.
+"""Monta vozes.js, narrador.js e musicas.js a partir das gravações feitas no Suno.
 
 Cada gravação tem várias falas em sequência, na ordem de roteiros(); aqui ela é transcrita, alinhada ao roteiro e recortada.
-O narrador é um arquivo só, feito em trechos de até 1 minuto (depois de uns 2 a voz do Suno se desmancha): cada trecho é uma
-extensão ("extend") do anterior, para manter a voz, e no fim o Suno junta tudo. Estilo: youtuber infantil, alto e empolgado;
-palavras como "calma" e "voz de perto" viram sussurro. Para ver os roteiros: python montar_audio.py
+Depois de uns 2 minutos a voz do Suno se desmancha: por isso cada trecho é curto, e do segundo em diante são extensões
+("extend") do primeiro, para manter a mesma voz. Há duas narrações: a apresentadora (narradora1 a 6, padrão, em vozes.js) e o
+narrador animado (narrador.mp3, trechos já juntados pelo Suno, em narrador.js). Para ver os roteiros: python montar_audio.py
 
 pip install faster-whisper    (e ffmpeg instalado)
-python montar_audio.py pasta    (com narrador.mp3, vovoa.mp3, vovoa2.mp3, vovoo.mp3, vovoo2.mp3, dino.mp3, gato.mp3, gato2.mp3, leao.mp3, dragao.mp3, tema.mp3, cozinha.mp3, moto.mp3 e festa.mp3)
+python montar_audio.py pasta    (com narradora1.mp3 a narradora6.mp3, narrador.mp3, vovoa.mp3, vovoa2.mp3, vovoo.mp3, vovoo2.mp3, dino.mp3, gato.mp3, gato2.mp3, leao.mp3, dragao.mp3, tema.mp3, cozinha.mp3, moto.mp3 e festa.mp3)
 """
 import base64, difflib, json, re, subprocess, sys, unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -25,22 +25,28 @@ dito = lambda n: SOM_SUNO.get(n, n)
 def roteiros():
     """{gravação: (personagem, falas na ordem)}. Os nomes são gravados sem o final da frase, que é igual para todos."""
     todas = [(v, t) for _, v, t, _ in lista() if not re.match(r'(Oi|Parabéns), ', t)]
-    n = [t for v, t in todas if v == 'n']; k = next(i for i, t in enumerate(n) if t.startswith('Peguei'))
-    elogio = n.index('Uhuuu! Arrasou!'); falas, elogios, itens = n[:elogio], n[elogio:k], n[k:]
-    nomes = list(dict.fromkeys(dito(x) for x in NOMES)); fora = ('Agora... no forno!', 'Oba! Vamos lá!', 'Oi, Guilherme!') # montadas com pedaços: ver EMENDAS
-    # o começo foi gravado duas vezes; vale a segunda, que saiu mais clara
-    t = falas[:8] + elogios[:5] + falas[8:] + itens + [f'{a}, {x}!' for x in nomes for a in ('Oi', 'Parabéns')] + falas[:12] + elogios[:5] + ['Uau! Ficou lindo!', 'Eba! Mais um!', 'Você é fera!', 'Que legal! Continua assim!']
-    r = {'narrador': ('n', [x for x in t if x not in fora])}
+    n = [t for v, t in todas if v == 'n']; k = next(i for i, t in enumerate(n) if 'não está na lista' in t)
+    r = {'narradora1': ('n', n[:k]), 'narradora2': ('n', n[k:])}
+    nomes = list(dict.fromkeys(dito(x) for x in NOMES)); m = -(-len(nomes) // 3)
+    for i in range(3):
+        r[f'narradora{i + 3}'] = ('n', [f'{a}, {x}!' for x in nomes[i * m:(i + 1) * m] for a in ('Oi', 'Parabéns')])
+    # narrador animado (a outra opção de voz): o começo foi gravado duas vezes e vale a segunda, que saiu mais clara
+    t = n[:8] + ELOGIOS[:5] + n[8:] + [f'{a}, {x}!' for x in nomes for a in ('Oi', 'Parabéns')] + n[:12] + ELOGIOS
+    r['narrador'] = ('m', [x for x in t if x not in EMENDAS])
     r |= {q: (q, [t for v, t in todas if v == q]) for q in OI}
     # retoques: falas regravadas com mais calma (extensões da gravação original); valem no lugar das primeiras
+    r['narradora6'] = ('n', [t for t in n if t.startswith('Peguei')] + ['Pega a concha e espalha o molho!', 'Está assando! Que cheirinho bom!',
+                       'Chegamos no shopping!', 'Que pizza gostosa!', 'Ops! Que barriga cheia!', 'Agora escolhe a roupa!', 'Que surpresa legal!'])
     for q, k in (('vovoa', 7), ('vovoo', 7), ('gato', 8)):
         r[q + '2'] = (q, (['Traz a pizza na minha casa!'] if q == 'gato' else []) + r[q][1][k:])
     return r
 
+# elogios: só o narrador animado tem
+ELOGIOS = ['Uhuuu! Arrasou!', 'Êêê! Muito bem!', 'Isso aí! Mandou bem!', 'Uau! Que incrível!', 'Boa! Você conseguiu!', 'Uau! Ficou lindo!', 'Você é fera!', 'Que legal! Continua assim!']
 # falas que faltaram na gravação do narrador, montadas com pedaços de outras (tempos em segundos)
 EMENDAS = {
-    'Agora... no forno!': [(324.5, 324.98), (33.93, 34.98)],
-    'Oba! Vamos lá!': [(50.76, 51.1), (43.46, 44.1)],
+    'Coloca a pizza no forno!': [(324.5, 324.98), (33.93, 34.98)], # "Agora... no forno!"
+    'Oba! Sobe no dragão!': [(50.76, 51.1), (43.46, 44.1)], # "Oba! Vamos lá!"
     'Oi, Guilherme!': [(197.24, 197.5), (196.49, 197.22)],
 }
 
@@ -115,25 +121,27 @@ b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
 
 if __name__ == '__main__':
     if len(sys.argv) < 2: sys.exit('\n\n'.join(f'== {g} ==\n' + '\n\n'.join(f) for g, (_, f) in roteiros().items()))
-    pasta = Path(sys.argv[1]); tmp = pasta / 'falas'; tmp.mkdir(exist_ok=True); cortes, narra = {}, {}
+    pasta = Path(sys.argv[1]); tmp = pasta / 'falas'; tmp.mkdir(exist_ok=True); cortes, narra = {}, {'n': {}, 'm': {}}
     for g, (q, falas) in roteiros().items():
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(pasta / f'{g}.mp3'), '-vn', '-ac', '1', '-ar', '48000', str(tmp / f'{g}.wav')], check=True) # inteiro uma vez só: cortar do mp3 é lento
         r = recortes(g, falas, pasta)
-        if q == 'n':
-            narra |= {t: [(g, *p)] for t, p in r.items()} | {t: [(g, *p) for p in e] for t, e in EMENDAS.items()}
-            cortes |= {f'n:{t}': e for t, e in narra.items() if t in EMENDAS and not t.startswith('Oi, ')}
+        if q in narra: narra[q] |= {t: [(g, *p)] for t, p in r.items()}
+        if q == 'm':
+            pecas = {t: [(g, *p) for p in e] for t, e in EMENDAS.items()}; narra[q] |= pecas; cortes |= {f'm:{t}': e for t, e in pecas.items() if not t.startswith('Oi, ')}
         cortes |= {f'{q}:{t}': [(g, *p)] for t, p in r.items() if not re.match(r'(Oi|Parabéns), ', t)}
     tarefas = list(cortes.items())
-    for oi, fim, prim in (('Oi', FIM_OI, 'vamos'), ('Parabéns', FIM_PARABENS, 'voce')):
-        # o final comum sai da frase sem nome, a partir da segunda exclamação
-        g, a, b = narra[f'{oi}! {fim}'][0]; c = next(x[0] for x in transcreve(pasta / f'{g}.mp3') if x[0] > a and palavras(x[2])[:1] == [prim]) - .06
-        tarefas += [(f'n:{oi}, {n}! {fim}', narra[f'{oi}, {dito(n)}!'] + [(g, round(c, 3), b)]) for n in NOMES if f'{oi}, {dito(n)}!' in narra]
+    for v, falas in narra.items():
+        for oi, fim, prim in (('Oi', FIM_OI, 'vamos'), ('Parabéns', FIM_PARABENS, 'voce')):
+            # o final comum sai da frase sem nome, a partir da segunda exclamação
+            g, a, b = falas[f'{oi}! {fim}'][0]; c = next(x[0] for x in transcreve(pasta / f'{g}.mp3') if x[0] > a and palavras(x[2])[:1] == [prim]) - .06
+            tarefas += [(f'{v}:{oi}, {n}! {fim}', falas[f'{oi}, {dito(n)}!'] + [(g, round(c, 3), b)]) for n in NOMES if f'{oi}, {dito(n)}!' in falas]
     arq = lambda i: tmp / f'{i:03}.mp3'
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda x: mp3(pasta, x[1][1], arq(x[0])), enumerate(tarefas)))
         limpa = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-18:TP=-2,aresample=44100'
         list(ex.map(lambda k: subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(pasta / f'{k}.mp3'), '-vn', '-af', limpa, '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', str(tmp / f'{k}.mp3')], check=True), MUSICAS))
-    grava('vozes.js', 'VOZES', {c.lower(): b64(arq(i)) for i, (c, _) in enumerate(tarefas)})
+    grava('vozes.js', 'VOZES', {c.lower(): b64(arq(i)) for i, (c, _) in enumerate(tarefas) if c[:2] != 'm:'})
+    grava('narrador.js', 'NARRADOR', {'n' + c[1:].lower(): b64(arq(i)) for i, (c, _) in enumerate(tarefas) if c[:2] == 'm:'})
     grava('musicas.js', 'MUSICAS', {k: b64(tmp / f'{k}.mp3') for k in MUSICAS})
     (tmp / 'lista.json').write_text(json.dumps([(str(arq(i)), c) for i, (c, _) in enumerate(tarefas)], ensure_ascii=False))
-    esperadas = {f'{v}:{t}' for _, v, t, _ in lista()}; print(len(tarefas), 'falas; faltando:', sorted(esperadas - {c for c, _ in tarefas}))
+    esperadas = {f'{v}:{t}' for _, v, t, _ in lista()}; esperadas |= {'m' + c[1:] for c in esperadas if c[:2] == 'n:'} | {f'm:{t}' for t in ELOGIOS}; print(len(tarefas), 'falas; faltando:', sorted(esperadas - {c for c, _ in tarefas}))

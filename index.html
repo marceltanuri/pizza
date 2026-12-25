@@ -20,7 +20,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 .painel form{margin:auto;background:#fff;border:4px solid #4a2c2a;border-radius:22px;padding:14px 20px;width:min(560px,86vw);box-sizing:border-box}
 .painel h2{margin:0 0 8px;font-size:20px}.painel p{margin:10px 0 8px;line-height:1.35}
 .painel .n{display:flex;gap:8px}.painel label{flex:1;min-width:0;font-size:14px}
-.painel input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border:2px solid #4a2c2a;border-radius:10px;margin-top:3px}
+.painel input,.painel select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border:2px solid #4a2c2a;border-radius:10px;margin-top:3px}
 .painel button{font:inherit;padding:11px 18px;border:3px solid #4a2c2a;border-radius:14px;background:#4caf50;color:#fff;margin:4px 8px 0 0}#fechar{background:#fff;color:#4a2c2a}
 </style>
 </head>
@@ -29,14 +29,15 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 <div id="nome" class="painel" hidden><form autocomplete="off"><label>Nome<input id="campoNome" maxlength="12" autocapitalize="words"></label><div><button type="submit">Pronto</button></div></form></div>
 <div id="pais" class="painel" hidden><form autocomplete="off"><h2>Área dos pais</h2>
 <div class="n"><label>Jogador 1<input maxlength="12"></label><label>Jogador 2<input maxlength="12"></label><label>Jogador 3 (opcional)<input maxlength="12"></label></div>
+<label>Voz da narração<select id="voz"><option value="apresentadora">Apresentadora</option><option value="narrador">Narrador animado</option></select></label>
 <p id="como"></p><button type="button" id="instalar" hidden>Instalar o app</button>
-<div><button type="submit">Salvar nomes</button><button type="button" id="fechar">Fechar</button></div></form></div>
+<div><button type="submit">Salvar</button><button type="button" id="fechar">Fechar</button></div></form></div>
 <script src="nomes.js"></script>
-<script async src="vozes.js?v=8"></script>
-<script async src="musicas.js?v=8"></script>
-<script src="arte.js?v=8"></script>
-<script src="jogo.js?v=8"></script>
-<script src="perfil.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script async src="vozes.js?v=9"></script>
+<script async src="musicas.js?v=9"></script>
+<script src="arte.js?v=9"></script>
+<script src="jogo.js?v=9"></script>
+<script src="perfil.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
